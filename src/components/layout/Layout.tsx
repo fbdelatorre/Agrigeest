@@ -4,7 +4,7 @@ import Navbar from './Navbar';
 import Topbar from './Topbar';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X, WifiOff, AlertTriangle } from 'lucide-react';
-import { supabase,operationalPilot } from '../../lib/supabase';
+import { supabase,licensedApplication } from '../../lib/supabase';
 import OwnPendingNotice from '../../features/licensing/OwnPendingNotice';
 import { useAppContext } from '../../context/AppContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -129,7 +129,7 @@ const Layout: React.FC = () => {
                     `${pending} waiting to sync · ${blocked} need attention`)}
               </p>
             )}
-            {operationalPilot&&profile&&<OwnPendingNotice userId={profile.id} institution={profile.institutionId}/>}
+            {licensedApplication&&profile&&<OwnPendingNotice userId={profile.id} institution={profile.institutionId}/>}
             {isOnline && legacyData.hasLegacyData && (
               <div className="mb-4 bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center gap-2">
                 <AlertTriangle size={18} className="text-blue-600 flex-shrink-0" />

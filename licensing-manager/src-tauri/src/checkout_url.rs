@@ -1,7 +1,7 @@
 const CHECKOUT_PREFIX: &str = "https://sandbox.asaas.com/checkoutSession/show?id=";
 
 pub fn validate_checkout_url(value: &str) -> Result<&str, String> {
-    let id = value.strip_prefix(CHECKOUT_PREFIX).ok_or("Link de pagamento recusado.")?;
+    let id = value.strip_prefix(CHECKOUT_PREFIX).or_else(||value.strip_prefix("https://asaas.com/checkoutSession/show?id=")).ok_or("Link de pagamento recusado.")?;
     if id.is_empty() || id.len() > 200 || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') {
         return Err("Link de pagamento recusado.".into());
     }
@@ -45,11 +45,12 @@ pub fn open_checkout(value: &str) -> Result<(), String> {
 mod tests {
     use super::validate_checkout_url;
     #[test]
-    fn accepts_only_the_exact_sandbox_checkout_address() {
+    fn accepts_only_exact_asaas_checkout_addresses() {
+        assert!(validate_checkout_url("https://asaas.com/checkoutSession/show?id=abc-123_X").is_ok());
         let prefix = "https://sandbox.asaas.com/checkoutSession/show?id=";
         assert!(validate_checkout_url(&format!("{prefix}abc-123_X")).is_ok());
         assert!(validate_checkout_url(&format!("{prefix}{}", "a".repeat(200))).is_ok());
-        for bad in ["", "javascript:alert(1)", "file:///C:/Windows/system32/cmd.exe", "https://asaas.com/checkoutSession/show?id=abc", "https://sandbox.asaas.com.evil.test/checkoutSession/show?id=abc", "http://sandbox.asaas.com/checkoutSession/show?id=abc"] {
+        for bad in ["", "javascript:alert(1)", "file:///C:/Windows/system32/cmd.exe", "https://sandbox.asaas.com.evil.test/checkoutSession/show?id=abc", "http://sandbox.asaas.com/checkoutSession/show?id=abc"] {
             assert!(validate_checkout_url(bad).is_err(), "{bad}");
         }
         for id in ["", "abc&other=value", "abc#fragment", "abc\n", "abc\0", "abc%22", "abc/../x", "abc xyz", "ábc"] {

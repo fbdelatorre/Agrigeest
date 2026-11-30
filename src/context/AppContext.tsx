@@ -1,3 +1,5 @@
+import {profileCacheKey} from '../features/licensing/clientConfiguration';
+import {licensingRuntime} from '../features/licensing/clientRuntime';
 import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
 import { createProductWithCrop, loadSeedCatalog, toInventoryProduct, updateProductWithCrop, type ProductRow } from '../lib/seedCatalog';
 import { isSeedCategory, plantingDetails, plantingsForSeason, snapshotPlantingSeeds } from '../utils/seasonPlanting';
@@ -113,7 +115,7 @@ interface AppProviderProps {
 }
 
 export const AppProvider: React.FC<AppProviderProps> = ({ children, userId, email, pilotProfile }) => {
-  const profileKey = pilotProfile ? 'agrigest:pilot:profile:'+userId+':'+pilotProfile.institution_id : 'agrigest:v2:profile:'+userId;
+  const profileKey = profileCacheKey(userId,pilotProfile?.institution_id,licensingRuntime.commercial?licensingRuntime.api:undefined);
   const { isOnline } = useNetworkStatus();
   const [profile, setProfile] = useState<UserProfile | null>(() =>
     readOfflineValue(profileKey, null)

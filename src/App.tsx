@@ -7,7 +7,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { MachineryProvider } from './context/MachineryContext';
 import { NotesProvider } from './context/NotesContext';
 import { useAuth } from './hooks/useAuth';
-import { operationalPilot } from './lib/supabase';
+import { licensedApplication } from './lib/supabase';
 import OperationalPilotGate from './features/licensing/OperationalPilotGate';
 
 // Layout
@@ -88,7 +88,7 @@ const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   
   if (!session) return <Navigate to="/login" replace />;
 
-  if (operationalPilot) return <OperationalPilotGate key={session.user.id} userId={session.user.id}>{context => (
+  if (licensedApplication) return <OperationalPilotGate key={session.user.id} userId={session.user.id}>{context => (
     <AppProvider key={session.user.id + ':' + context.institution_id} userId={session.user.id} email={session.user.email} pilotProfile={context}>
       <MachineryProvider><NotesProvider>{children}</NotesProvider></MachineryProvider>
     </AppProvider>
@@ -147,11 +147,11 @@ function App() {
         <NativeBackNavigation />
         <Routes>
           <Route path="/login" element={<Login />} />
-          {operationalPilot&&<Route path="/convite" element={<Suspense fallback={<p>Carregando convite…</p>}><PilotInvite/></Suspense>}/>}
-          {operationalPilot&&<Route path="/consultancy-team" element={<Suspense fallback={<p>Carregando equipe da consultoria…</p>}><ConsultancyTeam/></Suspense>}/>}
-          {operationalPilot&&<Route path="/farms" element={<Suspense fallback={<p>Consultando fazendas…</p>}><PilotFarms/></Suspense>}/>}
-          {operationalPilot&&<Route path="/pilot-plans" element={<Suspense fallback={<p>Consultando planos…</p>}><PilotPlans/></Suspense>}/>}
-          {operationalPilot&&<Route path="/pending-records" element={<Suspense fallback={<p>Consultando pendências locais…</p>}><PendingFieldRecords/></Suspense>}/>}
+          {licensedApplication&&<Route path="/convite" element={<Suspense fallback={<p>Carregando convite…</p>}><PilotInvite/></Suspense>}/>}
+          {licensedApplication&&<Route path="/consultancy-team" element={<Suspense fallback={<p>Carregando equipe da consultoria…</p>}><ConsultancyTeam/></Suspense>}/>}
+          {licensedApplication&&<Route path="/farms" element={<Suspense fallback={<p>Consultando fazendas…</p>}><PilotFarms/></Suspense>}/>}
+          {licensedApplication&&<Route path="/pilot-plans" element={<Suspense fallback={<p>Consultando planos…</p>}><PilotPlans/></Suspense>}/>}
+          {licensedApplication&&<Route path="/pending-records" element={<Suspense fallback={<p>Consultando pendências locais…</p>}><PendingFieldRecords/></Suspense>}/>}
 
           <Route
             path="/"
@@ -211,7 +211,7 @@ function App() {
 
             {/* Settings */}
             <Route path="settings" element={<Settings />} />
-            {operationalPilot&&<Route path="members-license" element={<Suspense fallback={<p>Carregando membros e licença…</p>}><MembersLicense/></Suspense>}/>}
+            {licensedApplication&&<Route path="members-license" element={<Suspense fallback={<p>Carregando membros e licença…</p>}><MembersLicense/></Suspense>}/>}
                 {import.meta.env.VITE_LICENSE_PLANS === 'true' && <Route path="plano-e-licencas" element={<Suspense fallback={<p>Carregando planos…</p>}><LicensePlans /></Suspense>} />}
           </Route>
 

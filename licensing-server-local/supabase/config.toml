@@ -444,3 +444,7 @@ verify_jwt = false
 [functions.team-invite]
 verify_jwt = false
 
+# A função valida o JWT no Auth e executa a RPC com a identidade do usuário.
+[functions.offline-authorization]
+verify_jwt = false
+

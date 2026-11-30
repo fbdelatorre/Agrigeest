@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { syncFieldSubmission } from '../lib/fieldData';
 import { discardFieldEntry, readFieldQueue, writeFieldEntry, type FieldDraft, type QueueEntry } from '../lib/fieldQueue';
-import { supabase,operationalPilot,authStorageKey } from '../lib/supabase';
+import { supabase,licensedApplication,authStorageKey } from '../lib/supabase';
 import {usePilotAccess} from '../features/licensing/OperationalPilotGate';
 import {readPilotOffline} from '../features/licensing/pilotOffline';
 import { readOfflineValue, writeOfflineValue } from '../hooks/useOfflineStorage';
@@ -87,7 +87,7 @@ export function FieldSyncProvider({ scope, userId, institutionId, children }: {
           for (const entry of records) {
             if (signal.aborted) break;
             if (entry.state !== 'pending') continue;
-            if(operationalPilot){
+            if(licensedApplication){
               if(entry.userId!==userId||entry.record.institution_id!==institutionId)break;
               const module=entry.kind==='report'?'monitoring':entry.kind==='recommendation'?'recommendations':entry.kind==='rainfall'?'rainfall':'precision';
               const allowed=await (supabase as unknown as import('@supabase/supabase-js').SupabaseClient).schema('licensing').rpc('operational_can',{p_institution:institutionId,p_module:module,p_write:true,p_author:userId}).abortSignal(signal);
@@ -137,7 +137,7 @@ export function FieldSyncProvider({ scope, userId, institutionId, children }: {
 
   const enqueue = async (draft: FieldDraft) => {
     if (!scope || draft.record.institution_id !== institutionId) throw new Error('Invalid local scope');
-    if(operationalPilot){
+    if(licensedApplication){
       const current=JSON.parse(localStorage.getItem(authStorageKey)??'null');
       if(current?.user?.id!==userId)throw new Error('A conta conectada mudou. Reabra a página na conta correta antes de salvar. Os registros anteriores continuam preservados.');
       const module=draft.kind==='report'?'monitoring':draft.kind==='recommendation'?'recommendations':draft.kind==='rainfall'?'rainfall':'precision';

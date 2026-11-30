@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase, operationalPilot } from '../../lib/supabase';
+import { supabase, operationalPilot, licensedApplication } from '../../lib/supabase';
 import Card from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -624,8 +624,8 @@ const Login = () => {
               )}
             </Button>
 
-            {operationalPilot&&<Link className="block text-center underline mt-4" to="/convite">Cadastro sem fazenda e convites recebidos</Link>}
-            {!operationalPilot && <div className="text-center mt-4">
+            {licensedApplication&&<Link className="block text-center underline mt-4" to="/convite">Cadastro sem fazenda e convites recebidos</Link>}
+            {!licensedApplication && <div className="text-center mt-4">
               <Button
                 type="button"
                 variant="ghost"

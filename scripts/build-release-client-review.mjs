@@ -1,0 +1,12 @@
+// Artefatos de revisão com projeto/chave fictícios. Não publica e não gera instalador.
+import {spawnSync} from 'node:child_process';import {mkdir,writeFile} from 'node:fs/promises';import {resolve,join} from 'node:path';import {randomBytes,generateKeyPairSync,createHash} from 'node:crypto';
+if(process.argv[2]!=='--review-only')throw Error('Use --review-only.');
+const folder=resolve('checks.local/client-release-review',randomBytes(6).toString('hex'));await mkdir(folder,{recursive:true});
+const env={...process.env};for(const k of Object.keys(env))if(/^VITE_|SUPABASE_|ASAAS_|SERVICE_ROLE|SECRET_KEY/.test(k))delete env[k];
+const jwk=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).publicKey.export({format:'jwk'}),key={kid:createHash('sha256').update(JSON.stringify(jwk)).digest('hex'),jwk};
+Object.assign(env,{VITE_OPERATIONAL_PILOT:'false',VITE_LICENSING_PILOT:'false',VITE_LICENSING_COMMERCIAL:'true',VITE_LICENSING_ENVIRONMENT:'production',VITE_LICENSING_PROJECT_REF:'a'.repeat(20),VITE_SUPABASE_URL:'https://'+'a'.repeat(20)+'.supabase.co',VITE_LICENSING_URL:'https://'+'a'.repeat(20)+'.supabase.co',VITE_SUPABASE_ANON_KEY:'sb_publishable_fictitious_review',VITE_LICENSING_PUBLIC_KEY:'sb_publishable_fictitious_review',VITE_LICENSING_OFFLINE_PUBLIC_KEY:JSON.stringify(key),VITE_LICENSING_BILLING_ENABLED:'false'});
+const results=[];
+for(const [name,args] of [['app',[]],['manager',['--config','licensing-manager/vite.config.ts']]]){
+ const output=join(folder,name),r=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build',...args,'--mode','commercial-review','--outDir',output],{env,encoding:'utf8',windowsHide:true,timeout:120000,maxBuffer:16*1024*1024});await writeFile(join(folder,name+'.log'),r.stdout+r.stderr);results.push({name,passed:r.status===0});if(r.status!==0){await writeFile(join(folder,'result.json'),JSON.stringify({reviewOnly:true,passed:false,results},null,2));throw Error('Build de revisão falhou: '+name+'. Consulte o log local.');}
+}
+await writeFile(join(folder,'result.json'),JSON.stringify({reviewOnly:true,passed:true,productionCredentials:false,results},null,2));await writeFile('checks.local/licensing-local/latest-client-build-review.local.json',JSON.stringify({folder,passed:true,reviewOnly:true},null,2));console.log('PASS: PWA e gestor compilados no modo comercial com configuração fictícia. Artefatos somente para revisão, sem publicação ou instalador.');

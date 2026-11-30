@@ -1,3 +1,4 @@
+import {licensingRuntime} from '../features/licensing/clientRuntime';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -26,10 +27,10 @@ export default function ConsultancyTeam(){
  const company=accountId===session?.user.id?companies.find(o=>o.id===selected):undefined;
  return <main className="min-h-screen bg-gray-50 px-4 py-6"><div className="mx-auto max-w-4xl space-y-5">
   <header className="space-y-3"><h1 className="text-2xl font-semibold">Equipe da consultoria</h1><p className="rounded-lg border border-amber-200 bg-amber-50 p-3">Teste local. Contas e lançamentos em produção permanecem separados.</p><nav className="flex flex-wrap gap-4"><Link className="underline" to="/pilot-plans">Plano e licenças</Link><Link className="underline" to="/farms">Escolher fazenda</Link><Link className="underline" to="/members-license">Membros e licença da fazenda</Link><Link className="underline" to="/convite">Minha conta e convites</Link></nav></header>
-  {authLoading?<p>Verificando sua conta…</p>:!session?<div className="owner-plans !p-0"><ClientAccountAccess client={client} connectionId={connectionId} redirectTo="http://127.0.0.1:48780/convite"/></div>:<>
+  {authLoading?<p>Verificando sua conta…</p>:!session?<div className="owner-plans !p-0"><ClientAccountAccess client={client} connectionId={connectionId} redirectTo={licensingRuntime.inviteRedirect}/></div>:<>
    <p className="break-all">Conta: {session.user.email}</p><button className="rounded-lg border px-4 py-2" disabled={busy} onClick={()=>void refresh()}>Atualizar equipe da consultoria</button>
    {error&&<p role="alert" className="text-red-700">{error}</p>}
-   {!busy&&!error&&!companies.length&&<p>Sua conta não está vinculada a uma empresa de consultoria neste piloto. O cadastro de conta, por si só, não cria uma empresa ou licença.</p>}
+   {!busy&&!error&&!companies.length&&<p>Sua conta não está vinculada a uma empresa de consultoria nesta conta. O cadastro de conta, por si só, não cria uma empresa ou licença.</p>}
    {accountId===session.user.id&&companies.length>1&&<Select label="Consultoria selecionada" value={selected} options={companies.map(o=>({value:o.id,label:o.name}))} disabled={busy} onChange={e=>{generation.current++;setTeam(undefined);setFarms([]);setSelected(e.target.value);}}/>}
    {company&&<section className="rounded-xl border bg-white p-4 lg:p-6 space-y-4"><h2 className="text-xl font-semibold">{company.name}</h2><p>{roleName(company.role)} · {company.active?'Licença ativa':'Licença inativa — somente consulta'}</p><p>Proprietário + 3 funcionários e 5 aparelhos base. Cada usuário adicional contratado libera mais 2 aparelhos. A cota é compartilhada pela empresa.</p>
     <p className="text-sm text-gray-600">Nos clientes, administrador e responsável por aplicação continuam limitados às permissões da consultoria: não executam operações nem movimentam estoque por esse vínculo. O monitor lança apenas seus próprios monitoramentos e chuvas. Só o titular gerencia a equipe e autoriza aparelhos.</p>

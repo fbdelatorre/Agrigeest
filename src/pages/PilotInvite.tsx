@@ -1,3 +1,4 @@
+import {licensingRuntime} from '../features/licensing/clientRuntime';
 import {useEffect,useState} from 'react';import {Link} from 'react-router-dom';import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabase} from '../lib/supabase';import {useAuth} from '../hooks/useAuth';import ClientAccountAccess from '../features/licensing/ClientAccountAccess';import {roleName,teamProblem} from '../features/licensing/team';import {requestKey} from '../lib/businessWrites';import '../features/licensing/ownerPlans.css';
 type Preview={id:string;email:string;organization:string;role:string};type Invite={id:string;organization:string;role:string};
@@ -12,7 +13,7 @@ export default function PilotInvite(){
  return <main className="min-h-screen bg-gray-50 px-4 py-8"><div className="owner-plans !p-0 max-w-xl mx-auto [&_label]:flex-wrap [&_input]:!min-w-0 [&_input]:max-w-full">
  <h1 className="text-2xl font-semibold">AgriGest — conta e convites</h1><p className="my-3">Teste local. A conta é preservada quando um vínculo com a fazenda é encerrado.</p>
  {notice&&<p role="status" className="my-4 rounded-lg border p-3">{notice}</p>}
- {loading?<p>Verificando sua sessão…</p>:!session?<ClientAccountAccess client={client} connectionId={connectionId} redirectTo="http://127.0.0.1:48780/convite"/>:<section>
+ {loading?<p>Verificando sua sessão…</p>:!session?<ClientAccountAccess client={client} connectionId={connectionId} redirectTo={licensingRuntime.inviteRedirect}/>:<section>
  <p className="break-all">Conta: {session.user.email}</p>
  {wrong?<p role="alert">Este convite é para outra conta. Saia desta sessão e entre com {preview.email} para aceitar.</p>:<>{invites.map(i=><article className="py-4" key={i.id}><h2 className="font-semibold">Convite para {i.organization}</h2><p>Função: {roleName(i.role)}</p><button disabled={busy} onClick={()=>void accept(i.id)}>Aceitar convite</button></article>)}{!invites.length&&!accepted&&<p className="py-3">Nenhum convite pendente. Sua conta continua cadastrada; aguarde um convite para receber uma fazenda e função.</p>}</>}
  <button disabled={busy} onClick={()=>void supabase.auth.signOut({scope:'local'})}>Sair desta conta</button>{accepted&&<Link to="/members-license">Abrir fazenda e conferir aparelhos</Link>}

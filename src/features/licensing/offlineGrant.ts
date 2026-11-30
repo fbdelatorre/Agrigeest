@@ -2,8 +2,8 @@ export type OfflinePermission={read:boolean;write:boolean};
 export type OfflineGrantPayload={version:number;aud:string;sub:string;session_id:string;installation:string;proof_hash:string;source_license:string;institution_id:string;name:string;license_id:string;role:string;permissions:Record<string,OfflinePermission>;issued_at:number;expires_at:number};
 export type SignedOfflineGrant={kid:string;payload:string;signature:string};
 export type OfflinePublicKey={kid:string;jwk:JsonWebKey};
-export const offlineGrantKey=(user:string,institution:string)=>'agrigest:pilot:offline:'+user+':'+institution;
-export const installationKey=(user:string,license:string)=>'agrigest-license-installation:http://127.0.0.1:48721:'+user+':'+license;
+export const offlineGrantKey=(user:string,institution:string,api?:string)=>api?'agrigest:licensed:offline:'+api+':'+user+':'+institution:'agrigest:pilot:offline:'+user+':'+institution;
+export const installationKey=(user:string,license:string,api='http://127.0.0.1:48721')=>'agrigest-license-installation:'+api+':'+user+':'+license;
 function bytes(value:string){return Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));}
 export async function verifyOfflineGrant(token:SignedOfflineGrant,key:OfflinePublicKey,expected:{user:string;institution:string;sessionId:string;installation:string;secret:string;audience?:string},now=Date.now(),highWater=0){
  if(!token||token.kid!==key?.kid||typeof token.payload!=='string'||token.payload.length>12000||typeof token.signature!=='string')throw Error('OFFLINE_SIGNATURE_REQUIRED');

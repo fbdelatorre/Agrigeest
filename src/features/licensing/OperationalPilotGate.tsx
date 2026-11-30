@@ -5,6 +5,8 @@ import {supabase,authStorageKey,pilotInstitutionForUser,pilotRequestInstitution}
 import type {Session} from '@supabase/supabase-js';
 import {clearPilotOffline,preparePilotOffline,readPilotOffline} from './pilotOffline';
 import OwnPendingNotice from './OwnPendingNotice';
+import {licensingRuntime} from './clientRuntime';
+import {savePilotInstitution} from './pilotSelection';
 export type PilotContext={institution_id:string;name:string;license_id:string;role:string;permissions:Record<string,{read:boolean;write:boolean}>;offline?:boolean;offlineUntil?:number;offlineReason?:string;offlineReadyUntil?:number};
 const PilotAccess=createContext<PilotContext|null>(null);
 const PilotControls=createContext<{refresh:()=>Promise<void>;busy:boolean}|null>(null);
@@ -16,7 +18,7 @@ export function OperationalPilotNotices(){
  if(!context)return null;
  const write=context.permissions[pilotModule(pathname)]?.write;
  return <div className="mb-4 space-y-2" data-pilot-notices>
-  <aside className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status"><strong>AgriGest — TESTE LOCAL</strong> · Cópia isolada. Lançamentos feitos aqui não vão para a fazenda em produção. <Link className="underline font-medium" to="/members-license">Membros e licença</Link> · <Link className="underline font-medium" to="/farms">Trocar fazenda</Link></aside>
+  <aside className="rounded-lg border px-4 py-3 text-sm" role="status">{licensingRuntime.local&&<><strong>AgriGest — TESTE LOCAL</strong> · Cópia isolada. Lançamentos feitos aqui não vão para a fazenda em produção. </>}<Link className="underline font-medium" to="/members-license">Membros e licença</Link> · <Link className="underline font-medium" to="/farms">Trocar fazenda</Link></aside>
   {!context.offline&&context.offlineReadyUntil&&<p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm" data-offline-ready>Autorização para uso offline válida até {new Date(context.offlineReadyUntil).toLocaleString('pt-BR')}. Antes de sair, selecione a safra e carregue os talhões e produtos que vai utilizar.</p>}
   {context.offline&&<p role="status" className="rounded-lg border bg-blue-50 p-3">{context.offlineReason==='valid'?'Modo offline: monitoramentos, recomendações e chuvas conforme sua função. Autorização válida até '+new Date(context.offlineUntil!).toLocaleString('pt-BR')+'. Os envios dependem da revalidação no servidor.':context.offlineReason==='clock'?'O relógio deste aparelho precisa ser conferido. Novos registros estão bloqueados até reconectar; os registros salvos permanecem disponíveis.':'A autorização offline venceu. Reconecte para renovar. Os registros e as pendências permanecem preservados para consulta.'}</p>}
   {!write&&pathname!=='/members-license'&&<p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Esta seção está em modo de consulta. Para gravar, são necessários função permitida, licença ativa e instalação autorizada.</p>}
@@ -34,6 +36,7 @@ export default function OperationalPilotGate({userId,children}:{userId:string;ch
    if(current!==generation.current)return;
    if(r.error){if(r.status===401||r.status===403||['42501','P0001'].includes(r.error.code)){clearPilotOffline(userId,pilotRequestInstitution!);throw Error('ACCESS_DENIED');}throw r.error;}
    if(current!==generation.current)return;
+   if(licensingRuntime.commercial&&!pilotRequestInstitution&&r.data?.institution_id){savePilotInstitution(userId,r.data.institution_id,localStorage,licensingRuntime.api);window.location.reload();return;}
    setContext(r.data);setFailed(false);
    try{const previous=await readPilotOffline(session,pilotRequestInstitution!);if(current!==generation.current)return;if(previous.license_id!==r.data.license_id||Object.entries(previous.permissions).some(([module,v])=>(v.write&&!r.data.permissions[module]?.write)||(v.read&&!r.data.permissions[module]?.read)))clearPilotOffline(userId,pilotRequestInstitution!);}catch{/* No verified authorization exists to reuse. */}
    if(current!==generation.current)return;
@@ -46,7 +49,7 @@ export default function OperationalPilotGate({userId,children}:{userId:string;ch
  const isForm=/\/(new|edit)(\/|$)/.test(location.pathname);
  const allowed=location.pathname==='/members-license'||(permission?.read&&(!isForm||permission.write));
  return <PilotAccess.Provider value={context??null}><PilotControls.Provider value={{refresh,busy}}>
- {!context?<section className="p-6"><OwnPendingNotice userId={userId} institution={pilotRequestInstitution}/><Link className="block underline my-3" to="/pending-records">Meus lançamentos não enviados</Link><p role={failed?'alert':'status'}>{failed?(navigator.onLine?'Não foi possível confirmar seu acesso ao piloto. Confira o servidor, a licença e o vínculo da conta.':'Não há autorização offline válida neste aparelho para esta fazenda. Reconecte e confira Membros e licença. Seus registros locais continuam preservados.'):'Verificando acesso ao piloto…'}</p><button disabled={busy} onClick={()=>void refresh()}>Tentar novamente</button><Link className="block underline my-3" to="/pilot-plans">Plano e licenças</Link><Link className="block underline my-3" to="/farms">Escolher outra fazenda</Link><Link className="block underline my-3" to="/convite">Minha conta e convites recebidos</Link><button onClick={()=>void supabase.auth.signOut({scope:'local'})}>Sair</button></section>:<>
+ {!context?<section className="p-6"><OwnPendingNotice userId={userId} institution={pilotRequestInstitution}/><Link className="block underline my-3" to="/pending-records">Meus lançamentos não enviados</Link><p role={failed?'alert':'status'}>{failed?(navigator.onLine?'Não foi possível confirmar seu acesso. Confira o servidor, a licença e o vínculo da conta.':'Não há autorização offline válida neste aparelho para esta fazenda. Reconecte e confira Membros e licença. Seus registros locais continuam preservados.'):'Verificando acesso…'}</p><button disabled={busy} onClick={()=>void refresh()}>Tentar novamente</button><Link className="block underline my-3" to="/pilot-plans">Plano e licenças</Link><Link className="block underline my-3" to="/farms">Escolher outra fazenda</Link><Link className="block underline my-3" to="/convite">Minha conta e convites recebidos</Link><button onClick={()=>void supabase.auth.signOut({scope:'local'})}>Sair</button></section>:<>
  {allowed?children(context):<section className="p-6"><OperationalPilotNotices/><p role="alert">Sua permissão atual não permite abrir esta página.</p><Link className="underline" to="/monitoring">Monitoramento</Link> · <Link className="underline" to="/rainfall">Pluviometria</Link> · <Link className="underline" to="/areas">Áreas</Link> · <Link className="underline" to="/members-license">Membros e licença</Link><button onClick={()=>void supabase.auth.signOut({scope:'local'})}>Sair</button></section>}
  </>}
  </PilotControls.Provider></PilotAccess.Provider>;
