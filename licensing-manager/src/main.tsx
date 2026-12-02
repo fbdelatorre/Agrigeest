@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import type {Session} from '@supabase/supabase-js';
 import {client,pilotManager,commercialManager,readOnlyManager,configurationError,saveConfiguration,rpc,snapshot,moneyInput,friendly,connectionId,type Account,type License} from './api';
 import ReadOnlyManager from './ReadOnlyManager';
+import OwnerDeviceReview,{ownerReviewLicense} from './OwnerDeviceReview';
 import './styles.css';
 import {BillingPanel} from './BillingPanel';
 import {ReactivationPanel} from './ReactivationPanel';
@@ -61,4 +62,4 @@ export default function App(){
   </>)}
  </main>;
 }
-createRoot(document.getElementById('root')!).render(<LanguageProvider><App/></LanguageProvider>);
+createRoot(document.getElementById('root')!).render(<LanguageProvider>{ownerReviewLicense?<OwnerDeviceReview/>:<App/>}</LanguageProvider>);
