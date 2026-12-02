@@ -78,8 +78,13 @@ try{
   assert.ok(baseline.data.every(t=>live.data.some(r=>r.name===t.name&&r.rows===t.rows&&r.sha256===t.sha256)),'Registros mudaram: atualizar backup antes de instalar.');
   // Do not overlap the inventory's read transaction or other active users.
   // This query reads only system catalogs; NOWAIT remains the final race guard.
-  const idle=await remote("SELECT count(*) AS busy FROM pg_locks l JOIN pg_class c ON c.oid=l.relation JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname<>'spatial_ref_sys' AND l.granted AND l.pid<>pg_backend_pid();",'check-table-availability');
-  assert.equal(Number(idle[0]?.busy),0,'Tabelas ocupadas: aguardar janela livre antes de publicar.');
+  let idle;
+  for(let attempt=0;attempt<3;attempt++){
+   idle=await remote("SELECT count(*) AS busy FROM pg_locks l JOIN pg_class c ON c.oid=l.relation JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN('r','p') AND c.relname<>'spatial_ref_sys' AND l.granted AND l.pid<>pg_backend_pid();",'check-table-availability-'+attempt);
+   if(Number(idle[0]?.busy)===0)break;
+   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  assert.equal(Number(idle?.[0]?.busy),0,'Tabelas ocupadas: aguardar janela livre antes de publicar.');
   report.productionWriteAttempted=true;await remote(wrapped,'install-inactive',false);
   const verified=await remote("SELECT NOT EXISTS(SELECT 1 FROM licensing_private.backend_configuration WHERE environment IS NOT NULL OR project_ref IS NOT NULL OR operational_enabled OR billing_enabled OR offline_enabled OR production_approved) AS disabled, NOT EXISTS(SELECT 1 FROM licensing_private.operational_enrollments WHERE enforce) AS unenforced;",'verify-disabled');
   assert.ok(verified[0]?.disabled&&verified[0]?.unenforced);report.completed=true;report.disabled=true;report.unenforced=true;
