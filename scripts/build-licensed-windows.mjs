@@ -1,0 +1,2 @@
+import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
+const result=spawnSync(process.execPath,[fileURLToPath(new URL('../node_modules/@tauri-apps/cli/tauri.js',import.meta.url)),'build','--bundles','nsis','--','--locked'],{cwd:fileURLToPath(new URL('../licensed-windows',import.meta.url)),env:process.env,stdio:'inherit',windowsHide:true});process.exitCode=result.status??1;

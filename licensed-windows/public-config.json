@@ -1,0 +1,14 @@
+{
+  "project": "qnhykflwwihdpahvktmb",
+  "url": "https://qnhykflwwihdpahvktmb.supabase.co",
+  "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFuaHlrZmx3d2loZHBhaHZrdG1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDc3NDM0NDQsImV4cCI6MjA2MzMxOTQ0NH0.KVU4C08A1jIxkCVzU7ouk4lkNOp7EhVM34mzx6Tq1AA",
+  "offlinePublicKey": {
+    "kid": "f41c9e997701314747fc71684a9f4f4fb2d7b891e55fae9c70d1fcdb686861d4",
+    "jwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "EgZmAaw5JFyt4xvLdsaUkO42DmC8NVFw0Q1ZyXQmjoU",
+      "y": "csvqL8l6fGFu_SQXP7AkY1NNHIZurp5S384EP1v_1rU"
+    }
+  }
+}

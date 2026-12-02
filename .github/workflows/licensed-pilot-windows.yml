@@ -1,0 +1,43 @@
+name: AgriGest licensed pilot Windows
+on:
+  push:
+    branches: [codex/licenciamento-windows-piloto]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: licensed-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    if: github.ref == 'refs/heads/codex/licenciamento-windows-piloto'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Check client and licensing
+        run: |
+          node node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json
+          node --test tests/client-transition.test.mjs tests/commercial-client.test.mjs tests/device-approval.test.mjs tests/license-devices.test.mjs tests/offline-backend.test.mjs tests/offline-grant.test.mjs
+      - run: rustup default stable-msvc
+      - name: Prepare frontend and validate native SQLite
+        run: |
+          node scripts/build-licensed-windows-frontend.mjs
+          cargo test --manifest-path licensed-windows/src-tauri/Cargo.toml --locked
+      - name: Build isolated Windows installer
+        run: node scripts/build-licensed-windows.mjs
+      - name: Verify isolation and collect installer
+        run: node scripts/collect-licensed-windows-installer.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: AgriGest-Piloto-Windows-Real-x64
+          path: licensed-windows/release.local/*
+          if-no-files-found: error
+          retention-days: 7

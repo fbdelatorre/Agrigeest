@@ -45,3 +45,5 @@ dist-ssr
 /licensing-manager/src-tauri/gen/
 /operational-pilot/src-tauri/target/
 /operational-pilot/src-tauri/gen/
+/licensed-windows/src-tauri/target/
+/licensed-windows/src-tauri/gen/
