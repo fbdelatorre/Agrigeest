@@ -13,7 +13,7 @@ DECLARE institution uuid;farm licensing_private.organizations;source licensing_p
  role_name:=CASE WHEN source.owner_id=auth.uid() THEN CASE WHEN consulting THEN 'consultant' ELSE 'owner' END ELSE (SELECT role FROM licensing_private.memberships WHERE organization_id=source.id AND user_id=auth.uid() AND revoked_at IS NULL) END;
  IF role_name IS NULL THEN RAISE EXCEPTION 'TEAM_SESSION_REQUIRED' USING ERRCODE='42501';END IF;
  expires:=least(now()+interval '7 days',(SELECT valid_until FROM licensing.licenses WHERE id=farm.license_id),(SELECT valid_until FROM licensing.licenses WHERE id=p_license));
- SELECT jsonb_object_agg(module,jsonb_build_object('read',CASE WHEN role_name='field_monitor' THEN module IN ('areas','monitoring','rainfall') ELSE module IN ('areas','monitoring','recommendations','rainfall') END,
+ SELECT jsonb_object_agg(module,jsonb_build_object('read',CASE WHEN role_name='field_monitor' THEN module IN ('areas','monitoring','rainfall') ELSE module IN ('areas','monitoring','recommendations','rainfall','inventory','operations') END,
  'write',CASE WHEN role_name='field_monitor' THEN module IN ('monitoring','rainfall') ELSE module IN ('monitoring','recommendations','rainfall') END)) INTO permissions
  FROM unnest(ARRAY['areas','maps','inventory','operations','maintenance','monitoring','recommendations','rainfall','precision']) module;
  RETURN jsonb_build_object('version',1,'aud','agrigest-local-pilot-offline','sub',auth.uid(),'session_id',auth.jwt()->>'session_id','installation',p_installation,'proof_hash',encode(sha256(convert_to(p_secret,'UTF8')),'hex'),

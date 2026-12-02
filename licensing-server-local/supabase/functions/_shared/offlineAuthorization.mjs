@@ -37,7 +37,7 @@ export function createOfflineAuthorizationHandler({audience,signer,authenticate,
    if(!valid)throw Error('INVALID_SERVER_AUTHORIZATION');
    if(!p.permissions||Object.keys(p.permissions).some(m=>!modules.includes(m)))throw Error('INVALID_SERVER_AUTHORIZATION');
    for(const module of modules){const permission=p.permissions[module];if(!permission||typeof permission.read!=='boolean'||typeof permission.write!=='boolean'||permission.write&&!permission.read)throw Error('INVALID_SERVER_AUTHORIZATION');
-    const mayRead=['areas','monitoring','rainfall',...(p.role==='field_monitor'?[]:['recommendations'])].includes(module),mayWrite=['monitoring','rainfall',...(p.role==='field_monitor'?[]:['recommendations'])].includes(module);
+    const mayRead=['areas','monitoring','rainfall',...(p.role==='field_monitor'?[]:['recommendations','inventory','operations'])].includes(module),mayWrite=['monitoring','rainfall',...(p.role==='field_monitor'?[]:['recommendations'])].includes(module);
     if(permission.read&&!mayRead||permission.write&&!mayWrite)throw Error('INVALID_SERVER_AUTHORIZATION');}
    return reply(200,await signer.sign(p));
   }catch(error){return reply(error?.status===401?401:error?.status===403?403:503,{error:error?.status===401||error?.status===403?'OFFLINE_ACCESS_DENIED':'OFFLINE_UNAVAILABLE'});}

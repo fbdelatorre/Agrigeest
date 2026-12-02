@@ -30,6 +30,18 @@ test('server rejects incorrect tenant, identity, proof, overlong lease and exces
  }
  for(const module of ['inventory','operations','recommendations']){const p=payload();p.permissions[module]={read:true,write:true};assert.equal((await handler({authorize:async()=>p})(request())).status,503);}
 });
+test('cached inventory and operations are read only for permitted roles; field monitors cannot read them',async()=>{
+ for(const role of ['owner','administrator','application_manager','consultant']){
+  const p=payload();p.role=role;
+  for(const module of ['inventory','operations'])p.permissions[module]={read:true,write:false};
+  const response=await handler({authorize:async()=>p})(request());assert.equal(response.status,200);
+  const token=await response.json(),decoded=JSON.parse(Buffer.from(token.payload,'base64url').toString());
+  for(const module of ['inventory','operations'])assert.deepEqual(decoded.permissions[module],{read:true,write:false});
+  for(const module of ['inventory','operations']){const excessive=structuredClone(p);excessive.permissions[module].write=true;assert.equal((await handler({authorize:async()=>excessive})(request())).status,503);}
+ }
+ for(const module of ['inventory','operations']){const p=payload();p.permissions[module]={read:true,write:false};assert.equal((await handler({authorize:async()=>p})(request())).status,503);}
+});
+
 test('denied or unavailable RPC never issues a grant; origins and streaming body size are checked',async()=>{
  for(const status of [401,403,500])assert.equal((await handler({authorize:async()=>{throw Object.assign(Error('private database detail'),{status});}})(request())).status,status===500?503:status);
  assert.equal((await handler({authenticate:async()=>null})(request())).status,401);
