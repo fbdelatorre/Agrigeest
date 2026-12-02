@@ -55,3 +55,13 @@ A execução real passou: licença do Grupo Delatorre ativa com cortesia de 30 d
 Main e deploy principal permaneceram inalterados. As versões antigas do Grupo Delatorre agora dependem das novas permissões no servidor para gravar; o teste de aprovação deverá ocorrer no cliente de piloto publicado. Pendências nas origens antigas permanecem preservadas e não migram automaticamente para o novo endereço.
 
 A próxima dependência manual é o proprietário entrar no cliente, abrir **Membros e licença → Aparelhos autorizados**, clicar em **Autorizar esta instalação** e depois em **Atualizar permissões do aplicativo**. Só após essa ação será confirmada a emissão assinada real e a data de validade offline. A ativação do servidor está concluída; o teste positivo da concessão no aparelho ainda não foi declarado concluído.
+
+## Teste do proprietário confirmado
+
+O usuário respondeu **“teste feito ok”** às instruções de autorizar a instalação e conferir a validade offline. O relato foi registrado como confirmação manual, sem extrair token, QR code, senha ou prova do aparelho.
+
+A consulta real `licensing.owner_devices` foi executada com identidade do proprietário dentro de **BEGIN READ ONLY**. Confirmou: licença ativa, uma de seis vagas ocupada, aparelho do proprietário com `owner_approved=true`, e contexto da sessão com escrita de monitoramento permitida. O RPC oficial aplica a checagem `device_was_approved` no servidor; a aprovação não foi inferida de mera existência de uma linha na tabela de aparelhos. Uma consulta simplificada anterior foi rejeitada pela revisão automática, e a conferência foi concluída pela alternativa autorizada, sem remover essa proteção.
+
+Seguiram automaticamente as verificações independentes: 14 testes de configuração, aparelhos, aprovação exclusiva, vínculo de sessão/prova, isolamento, assinatura, expiração e limite offline passaram. O frontend nativo comercial também compilou, com chave somente pública. Não se trata de teste do executável instalado, da ponte SQLite ou do APK: nenhum instalador foi gerado nem esquema nativo ou bloqueio de segurança do Windows alterado.
+
+O texto de aparelhos que ainda mencionava “piloto local” foi corrigido no código para distinguir o ambiente real. A correção pertence à próxima atualização: o endereço já aprovado não foi trocado por outro permalink, preservando a origem e a identificação da instalação cadastrada.

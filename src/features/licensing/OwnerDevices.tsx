@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {licensingRuntime} from './clientRuntime';
 
 type Proof={installation:string;secret:string};
 type Device={id:string;label:string;created_at:string;last_seen_at:string;revoked_at:string|null;user_name?:string|null;user_email?:string|null;owner_approved?:boolean};
@@ -31,7 +32,7 @@ export default function OwnerDevices({client,connectionId,userId,licenseId,membe
  const act=async(task:()=>Promise<unknown>,success:string|(()=>string))=>{if(lock.current)return;lock.current=true;setBusy(true);setNotice('');setFailed(false);const current=epoch.current;try{await task();const r=await refresh();if(epoch.current===current){setData(r.summary);setAuthorized(r.valid);setNotice(typeof success==='function'?success():success);await onChange?.();}}catch(e){if(epoch.current===current){setNotice(message(e));setFailed(true);}}finally{lock.current=false;setBusy(false);}};
  const register=()=>{let pending=false;return act(async()=>{let proof=storedProof(key);if(!proof){proof={installation:crypto.randomUUID(),secret:Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')};localStorage.setItem(key,JSON.stringify(proof));}const r=await call<{state?:string}>(member?'request_device':'register_device',{p_installation:proof.installation,p_secret:proof.secret,p_label:name.trim()});pending=member&&r?.state==='pending';},()=>pending?'Solicitação enviada ao proprietário. Aguarde a aprovação.':member?'Identificação atualizada. A aprovação existente do proprietário foi mantida.':'Instalação autorizada pelo servidor.');};
  return <details className="owner-devices"><summary>Aparelhos autorizados{data?' · '+data.used+' de '+data.limit:''}</summary>
- <p>Cada instalação ou navegador ocupa uma vaga, mesmo no mesmo computador. {operational?'Esta autorização vale somente para o piloto local; o AgriGest de uso diário permanece separado.':'O cadastro usa a cota compartilhada da empresa no Sandbox; ainda não bloqueia o AgriGest principal.'}</p>
+ <p>Cada instalação ou navegador ocupa uma vaga, mesmo no mesmo computador. {operational?(licensingRuntime.local?'Esta autorização vale somente para o piloto local; o AgriGest de uso diário permanece separado.':'A autorização pertence à licença desta fazenda no servidor. As outras instalações precisam de aprovação própria.'):(licensingRuntime.commercial?'O cadastro utiliza a cota compartilhada da licença da empresa.':'O cadastro usa a cota compartilhada da empresa no Sandbox; ainda não bloqueia o AgriGest principal.')}</p>
  {notice&&<p role={failed?'alert':'status'}>{notice}</p>}
  {data&&<><p>{authorized?'Esta instalação está autorizada nesta sessão.':'Esta instalação ainda não está autorizada nesta sessão.'}</p>{data.used>data.limit&&<p role="alert">Há mais instalações autorizadas que o limite atual. Escolha quais revogar para restabelecer a cota; nenhum dado será apagado.</p>}
  {!data.active&&<p>Licença inativa: novas autorizações estão bloqueadas. Você pode consultar e revogar as anteriores.</p>}
