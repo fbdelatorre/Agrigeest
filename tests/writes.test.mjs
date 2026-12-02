@@ -174,6 +174,16 @@ test('atomic writes preserve stock, isolate institutions, detect conflicts and r
     await mutate('field_monitoring_reports',report,'delete',{report:'Monitoramento'});
     await mutate('field_rainfall',rain,'delete',{millimeters:20}, {},id(205));
     await mutate('field_rainfall',rain,'delete',{millimeters:20}, {},id(205));
+    // Execution consumes stock once; recording the recommendation consumes none.
+    const executionReport=id(210),executionRec=id(211);
+    await db.query('INSERT INTO field_monitoring_reports(id,institution_id,season_id,area_id,observed_on,phenological_stage,report) VALUES($1,$2,$3,$4,$5,$6,$7)',[executionReport,tenant,season,area,'2026-11-19','V4','Monitoramento execução']);
+    await db.query('INSERT INTO field_recommendations(id,institution_id,season_id,area_id,report_id,operation_type,products) VALUES($1,$2,$3,$4,$5,$6,$7)',[executionRec,tenant,season,area,executionReport,'fungicida',JSON.stringify([{productId:product,dose:1}])]);
+    assert.deepEqual(await balances(),[100,40,30]);
+    const execute=()=>db.query('SELECT * FROM execute_field_recommendation($1,$2,$3,$4,NULL,NULL,NULL,$5,$6,NULL,NULL)',[executionRec,'2026-11-19T12:00:00Z','Aplicação recomendada','Operador',JSON.stringify([{productId:product,quantity:10,lotId:lot1}]),10]);
+    const executed=(await execute()).rows[0];assert.equal(executed.season_id,season);assert.equal(executed.area_id,area);assert.deepEqual(await balances(),[90,30,30]);
+    await assert.rejects(execute(),/RECOMMENDATION_ALREADY_EXECUTED/);assert.deepEqual(await balances(),[90,30,30]);
+    await rpc('cancel',{id:executed.id});assert.deepEqual(await balances(),[100,40,30]);
+    await rpc('cancel',{id:executed.id});assert.deepEqual(await balances(),[100,40,30]);
     assert.equal((await db.query("SELECT before_data->>'millimeters' value FROM record_audit_events WHERE record_id=$1 AND action='DELETE'",[rain])).rows[0].value,'20.00');
     await assert.rejects(db.query("DELETE FROM record_audit_events"),/permission denied/);
     await assert.rejects(db.query('SELECT * FROM record_write_receipts'),/permission denied/);

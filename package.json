@@ -11,6 +11,7 @@
     "test:writes": "node --test tests/writes.test.mjs",
     "test:writes:ui": "node tests/audit-ui.browser.cjs",
     "test:offline": "node tests/offline-startup.browser.cjs",
+    "test:offline:licensed": "node scripts/validate-offline-release.mjs --isolated-only",
     "test:monitoring": "node --test tests/monitoring-stages.test.mjs",
     "test:monitoring:ui": "node tests/monitoring-stage-ui.browser.cjs",
     "preview": "vite preview",
