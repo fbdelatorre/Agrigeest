@@ -8,7 +8,7 @@ export function createTeamInviteHandler({authenticate,create,markDelivery,send,s
  if(portalUrl==='http://127.0.0.1:48780/convite')origins.push('http://127.0.0.1:48781');
  return async request=>{
   const origin=request.headers.get('origin'),headers={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
-  if(origins.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
+  if(origins.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-application-name,x-agrigest-institution-id,x-supabase-api-version';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
   const reply=(status,body)=>Response.json(body,{status,headers});if(origin&&!origins.includes(origin))return reply(403,{error:'ORIGIN_NOT_ALLOWED'});if(request.method==='OPTIONS')return new Response(null,{status:204,headers});if(request.method!=='POST')return reply(405,{error:'METHOD_NOT_ALLOWED'});
   if((!localOnly&&!commercial)||(localOnly&&commercial)||typeof secret!=='string'||secret.length<32)return reply(503,{error:'TEAM_INVITE_NOT_CONFIGURED'});
   try{

@@ -8,6 +8,14 @@ test('invitation preview portal is restricted to the owned site and exact route'
  assert.equal(isTrustedInvitationPortal('https://'+'a'.repeat(24)+'--agrigeest.netlify.app/convite'),true);
  for(const url of ['https://attacker--agrigeest.netlify.app/convite','https://'+'a'.repeat(24)+'--agrigeest.netlify.app.attacker.test/convite','https://'+'a'.repeat(24)+'--agrigeest.netlify.app/convite?next=foreign','https://'+'a'.repeat(24)+'--agrigeest.netlify.app/elsewhere'])assert.equal(isTrustedInvitationPortal(url),false);
 });
+test('commercial invitation preflight permits the headers actually sent by the application',async()=>{
+ const portal='https://'+'a'.repeat(24)+'--agrigeest.netlify.app/convite';
+ const handler=createTeamInviteHandler({commercial:true,localOnly:false,portalUrl:portal,secret:'unit-test-secret-'.repeat(4),authenticate:async()=>{throw Error('Preflight must not authenticate');}});
+ const requested=['authorization','apikey','content-type','x-client-info','x-application-name','x-agrigest-institution-id','x-supabase-api-version'];
+ const response=await handler(new Request('https://edge.example.test',{method:'OPTIONS',headers:{Origin:new URL(portal).origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':requested.join(',')}}));
+ assert.equal(response.status,204);const allowed=response.headers.get('Access-Control-Allow-Headers').split(',').map(s=>s.trim().toLowerCase());for(const header of requested)assert.ok(allowed.includes(header),header);
+ const foreign=await handler(new Request('https://edge.example.test',{method:'OPTIONS',headers:{Origin:'https://foreign.example.test','Access-Control-Request-Headers':'x-application-name'}}));assert.equal(foreign.status,403);assert.equal(foreign.headers.get('Access-Control-Allow-Origin'),null);
+});
 const credentials={apiKey:'re_unit_test_only',from:'acesso@xn--dzsoluoesagricolas-dvb.com.br'};
 test('Resend transport pins provider, sender and retry key; never exposes provider secrets',async()=>{
  const calls=[],id=randomUUID();

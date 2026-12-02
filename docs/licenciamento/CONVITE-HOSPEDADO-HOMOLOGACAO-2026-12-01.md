@@ -43,3 +43,13 @@ Com o relatório da API aprovado, `scripts/publish-hosted-invitation-test.mjs --
 A conferência posterior confirmou que todas as licenças permanecem pendentes, nenhum controle comercial/agrícola foi ativado e o teste continua restrito à organização sem vínculo agrícola. O preview abriu em desktop e celular. O próximo passo manual é o proprietário entrar em `/convite`, enviar ao email da conta nova e o destinatário aceitar, conferindo Monitor de campo. O fluxo hospedado positivo continua pendente dessa execução manual; não o marcar como concluído somente pelos bloqueios e ensaios.
 
 Não repetir a instalação já concluída: para conferência, usar `prepare-hosted-invitation-test.mjs --verify-test-only`. Caso a permissão de 24 horas vença antes do teste, revisar o estado e preparar uma renovação controlada, sem ativar licenças. A main e o deploy principal permanecem intactos.
+
+## Correção de CORS no envio real
+
+O usuário mostrou falha de preflight: o SDK envia o cabeçalho global `x-application-name`, mas a função não o permitia em `Access-Control-Allow-Headers`. A chamada era interrompida pelo navegador antes do envio efetivo do convite. Os testes anteriores simulavam os headers de CORS e não detectaram essa incompatibilidade.
+
+A lista explícita passou a incluir os cabeçalhos do aplicativo e do SDK, incluindo `x-application-name`, `x-agrigest-institution-id` e `x-supabase-api-version`. As origens permitidas, o JWT, o controle de proprietário e a autorização da organização não foram ampliados. Foi republicada somente `team-invite`, sem alterar segredos, dados ou ativar os demais módulos. O comando `--refresh-function` atualiza o código preservando os controles existentes.
+
+Os 11 testes unitários pertinentes passaram, incluindo preflight com a lista real de headers e recusa de origem externa. `tests/hosted-invitation-cors.browser.mjs` carregou o formulário publicado e usou o SDK real com uma sessão local de assinatura propositalmente inválida. Apenas a leitura inicial do formulário foi simulada; OPTIONS/POST da função foram reais. O navegador conseguiu enviar com `x-application-name`, recebeu o HTTP 401 `AUTH_REQUIRED` esperado e não sofreu bloqueio CORS. Nenhum convite ou email foi criado por esse teste.
+
+O verificador hospedado passou a testar esse preflight explicitamente. A verificação posterior confirmou a permissão temporária válida, todas as licenças pendentes e controles comerciais desligados. O mesmo endereço de homologação pode ser atualizado e usado para repetir o envio pelo proprietário. O aceite real ainda depende do teste manual.

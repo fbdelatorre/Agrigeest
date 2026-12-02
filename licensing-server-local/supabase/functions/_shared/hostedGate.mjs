@@ -19,7 +19,7 @@ export function inactiveHostedHandler(request){
  const origins=['https://agrigeest.netlify.app','tauri://localhost','http://tauri.localhost','https://tauri.localhost','http://localhost','https://localhost','capacitor://localhost'];
  const headers={'Cache-Control':'no-store','Vary':'Origin'};
  if(origin&&!origins.includes(origin))return Response.json({error:'ORIGIN_NOT_ALLOWED'},{status:403,headers});
- if(origin){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-agrigest-institution-id,x-agrigest-expected-environment';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
+ if(origin){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-application-name,x-agrigest-institution-id,x-agrigest-expected-environment,x-supabase-api-version';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='POST')return Response.json({error:'METHOD_NOT_ALLOWED'},{status:405,headers});
  return Response.json({error:'LICENSING_NOT_ENABLED'},{status:503,headers});
