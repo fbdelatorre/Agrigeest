@@ -57,8 +57,21 @@ try{
   state.published=true;await writeFile(pointer,JSON.stringify(state));
  }
  assert.ok(state.published);
+ const originalSecrets=JSON.parse(await readFile(join(folder,'secrets-before.output.private.json'),'utf8'));
+ const currentSecrets=JSON.parse(await command(['secrets','list'],'secrets-after'));
+ for(const original of originalSecrets){const current=currentSecrets.find(s=>s.name===original.name);assert.ok(current,'Um segredo anterior desapareceu.');assert.equal(current.digest,original.digest,'Um segredo anterior mudou.');}
+ for(const name of state.secretNames)assert.ok(currentSecrets.some(s=>s.name===name),'Segredo novo ausente.');
+ state.existingSecretsPreserved=true;
  const after=JSON.parse(await command(['functions','list'],'functions-after'));
- for(const original of state.previousFunctions)assert.deepEqual(after.find(f=>f.id===original.id),original,'Uma função anterior mudou.');
+ state.existingFunctionRevisionChanges=[];
+ for(const original of state.previousFunctions){
+  const current=after.find(f=>f.id===original.id);assert.ok(current,'Uma função anterior desapareceu.');
+  // Updating project-wide environment secrets can advance revisions without
+  // changing the deployed bundle. Compare every other field, including hash/JWT.
+  const stable=value=>Object.fromEntries(Object.entries(value).filter(([key])=>!['version','updated_at'].includes(key)));
+  assert.deepEqual(stable(current),stable(original),'Código ou configuração de uma função anterior mudou.');
+  if(current.version!==original.version)state.existingFunctionRevisionChanges.push({name:original.slug??original.name,before:original.version,after:current.version,codeHashUnchanged:true});
+ }
  for(const name of names)assert.ok(after.some(f=>(f.slug??f.name)===name));
  const checks=[];
  for(const name of names){
@@ -71,7 +84,7 @@ try{
    checks.push({name,method,expected,passed:true});
   }
  }
- state.verified=true;state.verifiedAt=new Date().toISOString();await writeFile(join(folder,'verification.json'),JSON.stringify({passed:true,controlsDisabled:true,existingFunctionsPreserved:true,checks},null,2));
+ state.verified=true;delete state.failure;state.verifiedAt=new Date().toISOString();await writeFile(join(folder,'verification.json'),JSON.stringify({passed:true,controlsDisabled:true,existingFunctionsPreserved:true,existingSecretsPreserved:true,revisionChanges:state.existingFunctionRevisionChanges,checks},null,2));
  console.log('PASS: seis funções publicadas e 24 verificações HTTP aprovadas; endpoints desativados, origens indevidas recusadas e funções anteriores preservadas. Nenhuma cobrança, convite ou autorização emitida.');
 }catch(e){state.failure=e.message;console.error('FAIL: '+e.message);process.exitCode=1;}
 finally{await writeFile(pointer,JSON.stringify(state));await writeFile(join(folder,'state.json'),JSON.stringify(state));}
