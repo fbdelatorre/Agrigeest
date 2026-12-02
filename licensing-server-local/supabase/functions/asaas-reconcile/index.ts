@@ -1,19 +1,24 @@
+import {holdHostedLicensing,inactiveHostedHandler,licensingServerValue} from '../_shared/hostedGate.mjs';
 import {createAsaasClient,validateWebhookToken} from '../_shared/asaas.mjs';
 import {createReconciler} from '../_shared/reconcile.mjs';
 import {createSubscriptionProcessor} from '../_shared/subscriptionChanges.mjs';
+
+async function start(){
+ const serverValue=(name:string)=>licensingServerValue(key=>Deno.env.get(key),name);
+ if(holdHostedLicensing(name=>Deno.env.get(name))){Deno.serve(inactiveHostedHandler);return;}
 const url=Deno.env.get('SUPABASE_URL')??'';const endpoint=new URL(url);
 if(!['kong','127.0.0.1','localhost','qnhykflwwihdpahvktmb.supabase.co'].includes(endpoint.hostname)||(endpoint.hostname.endsWith('.supabase.co')&&endpoint.protocol!=='https:'))throw Error('Invalid database target');
 const key=Deno.env.get('SUPABASE_SECRET_KEY')??Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const publicKey=Deno.env.get('SUPABASE_ANON_KEY')??'';
-const environment=Deno.env.get('ASAAS_ENV')??'sandbox';const enableProduction=Deno.env.get('ASAAS_ENABLE_PRODUCTION')==='true';
-const workerToken=Deno.env.get('ASAAS_RECONCILE_TOKEN')??'';
+const environment=serverValue('ASAAS_ENV')??'sandbox';const enableProduction=serverValue('ASAAS_ENABLE_PRODUCTION')==='true';
+const workerToken=serverValue('ASAAS_RECONCILE_TOKEN')??'';
 async function rpc(name:string,args:Record<string,unknown>,bearer?:string){
  const headers:Record<string,string>={apikey:bearer?publicKey:key,'Content-Type':'application/json','Content-Profile':'licensing'};
  if(bearer)headers.Authorization=bearer;else if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
  const response=await fetch(url+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),redirect:'error',signal:AbortSignal.timeout(15000)});
  if(!response.ok){const data=await response.json().catch(()=>null);const message=data?.message;throw Error(typeof message==='string'&&/^[A-Z_]{1,100}$/.test(message)?message:'DATABASE_UNAVAILABLE');}if(response.status===204)return null;return response.json();
 }
-const provider=createAsaasClient({environment,enableProduction,apiKey:Deno.env.get('ASAAS_API_KEY')??''});
+const provider=createAsaasClient({environment,enableProduction,apiKey:serverValue('ASAAS_API_KEY')??''});
 const reconcile=createReconciler({environment,enableProduction,provider,
  checkoutTerminal:(env:string,id:string)=>rpc('checkout_terminal_event',{p_environment:env,p_checkout:id}),
  claim:(env:string,event:string|null)=>rpc('claim_billing_event',{p_environment:env,p_event_id:event}),
@@ -53,3 +58,6 @@ Deno.serve(async(request:Request)=>{
   return reply(200,await reconcile(body.event_id??null));
  }catch{return reply(503,{error:'RECONCILIATION_UNAVAILABLE'});}
 });
+
+}
+await start();
