@@ -43,3 +43,15 @@ Depois do commit, habilitaria somente os dois flags offline e o portal exato. Co
 Após a ativação autorizada, ainda será necessária uma ação do proprietário: entrar no cliente de piloto, abrir Membros e licença, autorizar sua instalação e atualizar permissões para obter a concessão assinada real. Código de autenticador, senha e segredo de aparelho nunca devem ser enviados pelo chat. Então será conferido o aviso offline e a abertura sem rede. Os passos técnicos sem dependência manual seguirão automaticamente.
 
 Ponto de código anterior: `agrigest-antes-ativacao-controlada-2026-12-02`. A licença real continua pendente até a confirmação da janela. Nenhum instalador ou ajuste do bloqueio de segurança do Windows foi feito.
+
+## Ativação real autorizada e concluída
+
+O usuário respondeu **“pode fazer a ativação real”** após a apresentação do piloto e da cortesia de 30 dias. Essa autorização foi registrada literalmente. Não foi registrado que os aplicativos estivessem fechados: `allGroupAppsClosed=false`. A janela foi garantida tecnicamente por bloqueios **SHARE NOWAIT** das tabelas públicas dentro da transação, além da recusa de lançamentos ativos. Leitores continuam permitidos; se um escritor ocupa a janela, a ativação aborta em vez de encerrar conexões. O SQL com essa proteção foi reensaiado integralmente antes da execução real, incluindo falha/retorno e prazo offline.
+
+A execução real passou: licença do Grupo Delatorre ativa com cortesia de 30 dias, aplicação das restrições somente no vínculo dessa fazenda e capacidade offline habilitada. A chave geral dos serviços comerciais, pagamentos e convites continuam desligados. O preflight do endereço exato do piloto passou, JWT inválido foi recusado e os cinco endpoints de pagamento/convite continuaram em 503. Não houve retorno automático, pois a ativação e as conferências passaram.
+
+`verify-controlled-activation-data.mjs --read-only` confirmou hashes iguais para todos os registros públicos/agrícolas e financeiros e para as definições de segurança. A consulta como proprietário, em **BEGIN READ ONLY**, confirmou função owner, licença ativa, seis vagas e leitura das áreas. Com zero aparelhos autorizados, escrita de monitoramento permaneceu bloqueada como esperado. Nenhum aparelho, sessão de teste ou autorização offline positiva foi criado por essa conferência.
+
+Main e deploy principal permaneceram inalterados. As versões antigas do Grupo Delatorre agora dependem das novas permissões no servidor para gravar; o teste de aprovação deverá ocorrer no cliente de piloto publicado. Pendências nas origens antigas permanecem preservadas e não migram automaticamente para o novo endereço.
+
+A próxima dependência manual é o proprietário entrar no cliente, abrir **Membros e licença → Aparelhos autorizados**, clicar em **Autorizar esta instalação** e depois em **Atualizar permissões do aplicativo**. Só após essa ação será confirmada a emissão assinada real e a data de validade offline. A ativação do servidor está concluída; o teste positivo da concessão no aparelho ainda não foi declarado concluído.
