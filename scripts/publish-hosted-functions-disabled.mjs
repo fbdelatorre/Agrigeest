@@ -1,6 +1,6 @@
 // Publishes only the six new licensing endpoints, never prunes existing functions.
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {join,resolve,dirname} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {webcrypto,randomBytes,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ if(mode==='--prepare'){
  console.log('PASS: pacote privado preparado com seis funções, chave offline e segredos próprios; todos os controles desligados. Nenhum segredo exibido ou publicado.');process.exit(0);
 }
 state=JSON.parse(await readFile(pointer,'utf8'));folder=state.folder;
-assert.equal(state.project,project);assert.ok(resolve(folder).startsWith(resolve(root)+'\\hosted-functions-'));
+assert.equal(state.project,project);const packageRoot=backupFolder(dirname(resolve(folder)));assert.ok(resolve(folder).startsWith(packageRoot+'\\hosted-functions-'));
 for(const file of state.files)assert.equal(sha(await readFile(join(folder,'supabase','functions',file.name))),file.sha256);
 const cli=resolve('node_modules/@supabase/cli-windows-x64/bin/supabase.exe');
 async function command(args,name){
@@ -59,7 +59,7 @@ try{
  assert.ok(state.published);
  const originalSecrets=JSON.parse(await readFile(join(folder,'secrets-before.output.private.json'),'utf8'));
  const currentSecrets=JSON.parse(await command(['secrets','list'],'secrets-after'));
- for(const original of originalSecrets){const current=currentSecrets.find(s=>s.name===original.name);assert.ok(current,'Um segredo anterior desapareceu.');assert.equal(current.digest,original.digest,'Um segredo anterior mudou.');}
+ for(const original of originalSecrets){const current=currentSecrets.find(s=>s.name===original.name);assert.ok(current,'Um segredo anterior desapareceu.');const expected=original.digest??original.value,observed=current.digest??current.value;assert.match(expected??'',/^[a-f0-9]{64}$/);assert.match(observed??'',/^[a-f0-9]{64}$/);assert.equal(observed,expected,'Um segredo anterior mudou.');}
  for(const name of state.secretNames)assert.ok(currentSecrets.some(s=>s.name===name),'Segredo novo ausente.');
  state.existingSecretsPreserved=true;
  const after=JSON.parse(await command(['functions','list'],'functions-after'));

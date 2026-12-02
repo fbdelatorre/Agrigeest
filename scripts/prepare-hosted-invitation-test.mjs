@@ -5,7 +5,7 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {backupFolder,quote} from './production-backup-tools.mjs';
 import {invitationHomologationSql} from './invitation-homologation-sql.mjs';
-const mode=process.argv[2];assert.ok(['--rehearse-only','--install-test-only'].includes(mode));
+const mode=process.argv[2];assert.ok(['--rehearse-only','--install-test-only','--verify-test-only'].includes(mode));
 const pointer='checks.local/licensing-local/latest-hosted-invitation-test.local.json';
 const index=JSON.parse(await readFile('checks.local/latest-production-backup.local.json','utf8')),root=backupFolder(index.folder),backup=JSON.parse(await readFile(join(root,'manifest.json'),'utf8'));
 assert.ok(backup.fullBackupComplete&&backup.nativeCopyValuesVerified);assert.match(backup.sourceProject,/^[a-z]{20}$/);
@@ -17,7 +17,7 @@ let state,folder;
 if(mode==='--rehearse-only'){
  folder=join(root,'hosted-invitation-'+randomBytes(6).toString('hex'));await mkdir(folder);
  state={folder,sourceBackup:root,project:backup.sourceProject,organization:randomUUID(),license:randomUUID(),preparedAt:new Date().toISOString(),rehearsed:false,installed:false};
-}else{state=JSON.parse(await readFile(pointer,'utf8'));folder=state.folder;assert.equal(state.sourceBackup,root);assert.ok(state.rehearsed&&!state.installed);}
+}else{state=JSON.parse(await readFile(pointer,'utf8'));folder=state.folder;assert.equal(state.sourceBackup,root);assert.ok(state.rehearsed);if(mode==='--install-test-only')assert.ok(!state.installed);}
 function run(exe,args,input,env=process.env){return spawnSync(exe,args,{input,env,windowsHide:true,encoding:'utf8',timeout:120000,maxBuffer:64*1024*1024});}
 try{
  if(mode==='--rehearse-only'){
@@ -48,11 +48,13 @@ try{
   assert.ok(Date.now()-Date.parse(backup.at)<24*3600000,'Atualizar backup antes da instalação.');
   const cli=resolve('node_modules/@supabase/cli-windows-x64/bin/supabase.exe');
   async function remote(text,name,readOnly=true){const file=join(folder,name+'.sql');await writeFile(file,text);const r=run(cli,['db','query','--remote='+state.project,'--file',file,...(readOnly?['--read-only']:['--yes']),'--output','json','--log-level','error']);await writeFile(join(folder,name+'.output.private.json'),r.stdout??'');await writeFile(join(folder,name+'.errors.private.log'),r.stderr??'');assert.equal(r.status,0,'Etapa remota incompleta: '+name);return JSON.parse(r.stdout).rows;}
-  const live=(await remote('SELECT v FROM ('+snapshot+')q(v);','preflight'))[0].v;assert.equal(live.securitySha256,baseline.securitySha256,'Esquema mudou: refazer ensaio.');
-  assert.ok(baseline.data.filter(t=>t.name.startsWith('public.')).every(t=>live.data.some(r=>r.name===t.name&&r.rows===t.rows&&r.sha256===t.sha256)),'Lançamentos mudaram: atualizar backup.');
-  const install=await readFile(join(folder,'install-test.sql'),'utf8');assert.equal(hash(install),state.installSha256);await remote(install,'install-test',false);
-  const [verified]=await remote(`SELECT licensing_private.invitation_homologation_allowed(${quote(state.organization)}) AS test_only,NOT EXISTS(SELECT 1 FROM licensing_private.backend_configuration WHERE operational_enabled OR billing_enabled OR offline_enabled OR production_approved) AS disabled,NOT EXISTS(SELECT 1 FROM licensing_private.operational_enrollments WHERE enforce) AS unenforced,NOT EXISTS(SELECT 1 FROM licensing.licenses WHERE status<>'pending') AS all_pending;`,'verify-test');
-  assert.ok(verified.test_only&&verified.disabled&&verified.unenforced&&verified.all_pending);state.installed=true;
+  if(mode==='--install-test-only'){
+   const live=(await remote('SELECT v FROM ('+snapshot+')q(v);','preflight'))[0].v;assert.equal(live.securitySha256,baseline.securitySha256,'Esquema mudou: refazer ensaio.');
+   assert.ok(baseline.data.filter(t=>t.name.startsWith('public.')).every(t=>live.data.some(r=>r.name===t.name&&r.rows===t.rows&&r.sha256===t.sha256)),'Lançamentos mudaram: atualizar backup.');
+   const install=await readFile(join(folder,'install-test.sql'),'utf8');assert.equal(hash(install),state.installSha256);await remote(install,'install-test',false);
+  }
+  const [verified]=await remote(`SELECT EXISTS(SELECT 1 FROM licensing_private.invitation_homologations h JOIN licensing_private.organizations o ON o.id=h.organization_id JOIN licensing.licenses l ON l.id=o.license_id WHERE h.organization_id=${quote(state.organization)} AND h.revoked_at IS NULL AND h.expires_at>now() AND o.operational_institution_id IS NULL AND l.id=${quote(state.license)} AND l.owner_id=${quote(state.owner)} AND l.status='pending' AND l.complimentary AND l.amount_minor=0 AND NOT l.test_mode) AS test_only,NOT EXISTS(SELECT 1 FROM licensing_private.backend_configuration WHERE operational_enabled OR billing_enabled OR offline_enabled OR production_approved) AS disabled,NOT EXISTS(SELECT 1 FROM licensing_private.operational_enrollments WHERE enforce) AS unenforced,NOT EXISTS(SELECT 1 FROM licensing.licenses WHERE status<>'pending') AS all_pending;`,'verify-test');
+  assert.ok(verified.test_only&&verified.disabled&&verified.unenforced&&verified.all_pending);state.installed=true;delete state.failure;
   console.log('PASS: homologação temporária preparada somente para organização fictícia sem vínculo agrícola. Todas as licenças seguem pendentes; controles comerciais e fazendas reais não foram ativados.');
  }
 }catch(e){state.failure=e.message;console.error('FAIL: '+e.message);process.exitCode=1;}
