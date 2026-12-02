@@ -53,3 +53,9 @@ A lista explícita passou a incluir os cabeçalhos do aplicativo e do SDK, inclu
 Os 11 testes unitários pertinentes passaram, incluindo preflight com a lista real de headers e recusa de origem externa. `tests/hosted-invitation-cors.browser.mjs` carregou o formulário publicado e usou o SDK real com uma sessão local de assinatura propositalmente inválida. Apenas a leitura inicial do formulário foi simulada; OPTIONS/POST da função foram reais. O navegador conseguiu enviar com `x-application-name`, recebeu o HTTP 401 `AUTH_REQUIRED` esperado e não sofreu bloqueio CORS. Nenhum convite ou email foi criado por esse teste.
 
 O verificador hospedado passou a testar esse preflight explicitamente. A verificação posterior confirmou a permissão temporária válida, todas as licenças pendentes e controles comerciais desligados. O mesmo endereço de homologação pode ser atualizado e usado para repetir o envio pelo proprietário. O aceite real ainda depende do teste manual.
+
+## Aceite confirmado e teste encerrado em 02/12/2026
+
+O usuário confirmou o teste positivo. A consulta real verificou convite entregue e aceito pelo email convidado, com vínculo ativo de Monitor de campo na organização fictícia. A conta já possuía um perfil administrativo em outra fazenda; esse perfil foi preservado, pois a função do convite pertence somente à organização do teste. Os hashes de todos os registros públicos permaneceram iguais ao backup anterior.
+
+`scripts/finalize-hosted-invitation-test.mjs --close-test` desligou a capacidade temporária e o transporte de email, revogou a autorização de homologação e restaurou as três funções originais usando o encerramento previamente ensaiado. A função voltou a responder 503. Não foram excluídas contas, convites, vínculos aceitos ou histórico. As licenças continuam pendentes e os controles comerciais e agrícolas desligados. O preview de convite permanece como artefato histórico; não deve ser usado para novos envios após o encerramento.
