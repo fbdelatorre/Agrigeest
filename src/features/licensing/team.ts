@@ -12,7 +12,7 @@ export function teamProblem(error:unknown){const text=error&&typeof error==='obj
  CONSULTANT_ALREADY_ACTIVE:'Esta consultoria já tem acesso a esta fazenda.',
  INVITATION_RECIPIENT_REQUIRED:'Entre com a conta do email que recebeu este convite.',INVITATION_UNAVAILABLE:'Este convite venceu, foi revogado ou já foi utilizado.',
  MEMBER_VERSION_CONFLICT:'A função foi alterada por outra ação. Atualize a equipe antes de salvar novamente.',FARM_ACCESS_REQUIRED:'Uma fazenda selecionada não está mais disponível. Atualize a seleção.',
- TEAM_INVITE_NOT_CONFIGURED:'O envio de convites ainda não está configurado neste servidor local.',EXISTING_INSTITUTION_REQUIRES_REVIEW:'Esta licença já possui um vínculo que exige revisão de titularidade.',
+ TEAM_INVITE_NOT_CONFIGURED:'O envio de convites ainda não está configurado neste ambiente.',EXISTING_INSTITUTION_REQUIRES_REVIEW:'Esta licença já possui um vínculo que exige revisão de titularidade.',
  };
  for(const [code,message] of Object.entries(messages))if(text.includes(code))return message;
  if(/PGRST|schema|function.*does not exist/.test(text))return 'O serviço de empresas e equipes ainda não foi habilitado neste ambiente.';

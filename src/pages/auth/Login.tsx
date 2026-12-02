@@ -624,6 +624,7 @@ const Login = () => {
               )}
             </Button>
 
+            {!isRegistering && <Link className="block text-center underline mt-4" to="/recuperar-senha">{language === 'pt' ? 'Esqueci minha senha' : 'Forgot my password'}</Link>}
             {licensedApplication&&<Link className="block text-center underline mt-4" to="/convite">Cadastro sem fazenda e convites recebidos</Link>}
             {!licensedApplication && <div className="text-center mt-4">
               <Button

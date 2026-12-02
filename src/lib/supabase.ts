@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 import {readPilotInstitution,pilotInstitutionKey} from '../features/licensing/pilotSelection';
 import {licensingRuntime} from '../features/licensing/clientRuntime';
+import {setPasswordRecovery} from './passwordRecovery';
 
 export const operationalPilot = import.meta.env.VITE_OPERATIONAL_PILOT === 'true';
 export const licensedApplication=licensingRuntime.enabled;
@@ -38,4 +39,10 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
       ...(licensedApplication&&pilotRequestInstitution ? { 'x-agrigest-institution-id': pilotRequestInstitution } : {})
     }
   }
+});
+
+// Subscribe before React mounts: URL recovery may finish before the page effect.
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY' && session) setPasswordRecovery(true);
+  if (event === 'SIGNED_OUT') setPasswordRecovery(false);
 });

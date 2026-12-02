@@ -1,4 +1,4 @@
-import { useEffect, lazy, Suspense } from 'react';
+import { useEffect, lazy, Suspense, useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { BrowserRouter, HashRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
@@ -15,6 +15,8 @@ import Layout from './components/layout/Layout';
 
 // Auth Pages
 import Login from './pages/auth/Login';
+import PasswordRecovery from './pages/auth/PasswordRecovery';
+import {recoverySnapshot, subscribeRecovery} from './lib/passwordRecovery';
 
 // Pages
 import Dashboard from './pages/Dashboard';
@@ -141,12 +143,14 @@ function NativeBackNavigation() {
 }
 
 function App() {
+  const recovering = useSyncExternalStore(subscribeRecovery, recoverySnapshot);
   return (
     <LanguageProvider>
       <Router>
         <NativeBackNavigation />
-        <Routes>
+        {recovering ? <PasswordRecovery /> : <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/recuperar-senha" element={<PasswordRecovery />} />
           {licensedApplication&&<Route path="/convite" element={<Suspense fallback={<p>Carregando convite…</p>}><PilotInvite/></Suspense>}/>}
           {licensedApplication&&<Route path="/consultancy-team" element={<Suspense fallback={<p>Carregando equipe da consultoria…</p>}><ConsultancyTeam/></Suspense>}/>}
           {licensedApplication&&<Route path="/farms" element={<Suspense fallback={<p>Consultando fazendas…</p>}><PilotFarms/></Suspense>}/>}
@@ -217,7 +221,7 @@ function App() {
 
           {/* Fallback route for 404 */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        </Routes>}
       </Router>
     </LanguageProvider>
   );

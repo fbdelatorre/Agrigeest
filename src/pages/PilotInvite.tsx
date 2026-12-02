@@ -11,7 +11,7 @@ export default function PilotInvite(){
  const accept=async(id:string)=>{if(busy)return;setBusy(true);setNotice('');try{const request=await requestKey({pilotAcceptInvite:id});const r=await client.schema('licensing').rpc('workspace_accept',{p_invite:id,p_request:request.id});if(r.error)throw r.error;request.acknowledge();sessionStorage.removeItem(key);setAccepted(true);setInvites([]);setNotice('Convite aceito. Sua fazenda e função foram atribuídas sem alterar os lançamentos anteriores.');}catch(e){setNotice(teamProblem(e));}finally{setBusy(false);}};
  const wrong=preview&&session&&preview.email.toLowerCase()!==session.user.email?.toLowerCase();
  return <main className="min-h-screen bg-gray-50 px-4 py-8"><div className="owner-plans !p-0 max-w-xl mx-auto [&_label]:flex-wrap [&_input]:!min-w-0 [&_input]:max-w-full">
- <h1 className="text-2xl font-semibold">AgriGest — conta e convites</h1><p className="my-3">Teste local. A conta é preservada quando um vínculo com a fazenda é encerrado.</p>
+ <h1 className="text-2xl font-semibold">AgriGest — conta e convites</h1><p className="my-3">{licensingRuntime.local?'Teste local. ':''}A conta é preservada quando um vínculo com a fazenda é encerrado.</p>
  {notice&&<p role="status" className="my-4 rounded-lg border p-3">{notice}</p>}
  {loading?<p>Verificando sua sessão…</p>:!session?<ClientAccountAccess client={client} connectionId={connectionId} redirectTo={licensingRuntime.inviteRedirect}/>:<section>
  <p className="break-all">Conta: {session.user.email}</p>
