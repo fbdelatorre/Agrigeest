@@ -2,6 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 export const pilotManager=import.meta.env.VITE_LICENSING_PILOT==='true';
 export const commercialManager=import.meta.env.VITE_LICENSING_COMMERCIAL==='true';
 export const readOnlyManager=commercialManager&&import.meta.env.VITE_LICENSING_MANAGER_READ_ONLY==='true';
+export const freeTestLicense=readOnlyManager&&/^[a-f0-9-]{36}$/i.test(import.meta.env.VITE_LICENSING_FREE_TEST_LICENSE??'')?String(import.meta.env.VITE_LICENSING_FREE_TEST_LICENSE):'';
 const connectionKey=pilotManager?'agrigest-license-manager-pilot-connection':'agrigest-license-manager-connection';
 const runtime=pilotManager?(window as Window&{__AGRIGEST_MANAGER_PILOT__?:{apiUrl:string;anonKey:string}}).__AGRIGEST_MANAGER_PILOT__:undefined;
 export function validateConfiguration(url:string,key:string) {
@@ -33,7 +34,8 @@ export type PlanPrice={kind:'farm'|'consultancy';period:'monthly'|'annual';amoun
 export type SubscriptionChange={id:string;license_id:string;environment:string;action:string;state:string;target_extras:number|null;target_minor:number|null;effective_on:string|null;error_code:string|null;created_at:string};
 export type ExtraQuote={extras:number;current_extras:number;unit_minor:number;amount_minor:number;users:number;devices:number};
 export async function rpc<T=unknown>(name:string,args:Record<string,unknown>={}):Promise<T>{
- if(readOnlyManager&&!['manager_access','is_platform_admin','admin_accounts','admin_checkout_requests','admin_billing_queue','admin_subscription_changes','admin_pending_reactivations'].includes(name))throw Error('Esta versão do gestor está em consulta. Alterações ainda não foram liberadas.');
+ const freeTestAction=!!freeTestLicense&&name==='admin_set_license'&&args.p_id===freeTestLicense&&['grant_free','revoke_free'].includes(String(args.p_action));
+ if(readOnlyManager&&!freeTestAction&&!['manager_access','is_platform_admin','admin_accounts','admin_checkout_requests','admin_billing_queue','admin_subscription_changes','admin_pending_reactivations'].includes(name))throw Error('Esta versão do gestor está em consulta. Alterações ainda não foram liberadas.');
  if(!db||!client)throw Error('Serviço não configurado.');
  let pendingKey:string|undefined;const payload={...args};
  if(typeof args.p_request==='string'){

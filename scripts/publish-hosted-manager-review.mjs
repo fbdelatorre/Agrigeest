@@ -5,7 +5,8 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 assert.equal(process.argv[2],'--draft-only');
 const pointer='checks.local/licensing-local/latest-hosted-manager-review.local.json',state=JSON.parse(await readFile(pointer,'utf8'));assert.ok(state.prepared&&state.readOnlyManager&&state.publicCredentialsOnly&&!state.published&&!state.deployId);
-assert.ok(JSON.parse(await readFile(join(state.folder,'browser-result.json'),'utf8')).passed);
+const browser=JSON.parse(await readFile(join(state.folder,'browser-result.json'),'utf8'));assert.ok(browser.passed);
+if(state.freeTestLicense){assert.ok(browser.onlyFictitiousLicenseControls&&browser.grantRevokeAndHistoryPassed);const test=JSON.parse(await readFile('checks.local/licensing-local/latest-hosted-free-test.local.json','utf8'));assert.ok(test.rehearsed&&test.remoteDataChanged===false);assert.equal(test.license,state.freeTestLicense);}
 const token=(await readFile('checks.local/licensing-local/netlify-auth.local.txt','utf8')).trim();assert.ok(token.length>20&&!/\s/.test(token));
 const files={};for(const file of state.files){const bytes=await readFile(join(state.dist,file.name));assert.equal(createHash('sha256').update(bytes).digest('hex'),file.sha256);files['/'+file.name]=file.sha1;}
 async function request(path,options={}){const response=await fetch('https://api.netlify.com/api/v1'+path,{...options,headers:{Authorization:'Bearer '+token,...options.headers},redirect:'error',signal:AbortSignal.timeout(30000)});if(!response.ok){await response.body?.cancel();throw Error('Netlify não concluiu a etapa (HTTP '+response.status+').');}return response.status===204?null:response.json();}

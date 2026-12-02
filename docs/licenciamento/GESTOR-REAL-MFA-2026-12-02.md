@@ -32,3 +32,5 @@ A configuração de MFA e a abertura da lista pelo titular real ainda dependem d
 O ponto de código anterior está na tag `agrigest-antes-gestor-real-mfa-2026-12-02`; o backup anterior à autorização está registrado no estado privado `latest-hosted-platform-manager.local.json`. Restaurar o código não remove automaticamente o papel administrativo remoto. Para suspender esse acesso, revogar somente a entrada designada em `licensing_private.platform_admins`, preservando as contas e o histórico. Não executar restauração integral sobre produção sem revisar lançamentos posteriores.
 
 Somente após confirmar o MFA real e a consulta será preparada a próxima etapa comercial. A ativação de licenças, convites operacionais, regras agrícolas e Asaas de produção requer etapas próprias; não ocorreu nesta publicação.
+
+Em 02/12/2026 o titular enviou print com **Verificação concluída**, duas licenças pendentes, zero pagamentos e três eventos. O MFA e a consulta reais desta etapa foram confirmados manualmente. A sequência é o teste restrito de cortesia documentado em `CORTESIA-HOSPEDADA-HOMOLOGACAO-2026-12-02.md`, mantendo os controles agrícolas e financeiros desligados.

@@ -1,0 +1,32 @@
+BEGIN;
+DO $$ BEGIN IF current_database()!~'^agrigest_free_test_[a-f0-9]{12}$' THEN RAISE EXCEPTION 'ISOLATED_FREE_TEST_REQUIRED';END IF;END $$;
+CREATE TEMP TABLE free_fixture(manager_id uuid,other_id uuid,session_id uuid DEFAULT gen_random_uuid(),other_session uuid DEFAULT gen_random_uuid(),license_id uuid,request_id uuid DEFAULT gen_random_uuid(),until_at timestamptz DEFAULT now()+interval '7 days',payments bigint);
+INSERT INTO free_fixture(manager_id,other_id,license_id,payments) SELECT '__MANAGER__',(SELECT id FROM auth.users WHERE id<>'__MANAGER__' AND email_confirmed_at IS NOT NULL LIMIT 1),'__LICENSE__',(SELECT count(*) FROM licensing.payments);
+DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM licensing_private.platform_admins a JOIN auth.mfa_factors f ON f.user_id=a.user_id WHERE a.user_id='__MANAGER__' AND a.require_mfa AND f.status='verified') THEN RAISE EXCEPTION 'CONFIRMED_MANAGER_MFA_REQUIRED';END IF;END $$;
+INSERT INTO auth.sessions(id,user_id) SELECT session_id,manager_id FROM free_fixture UNION ALL SELECT other_session,other_id FROM free_fixture;
+GRANT ALL ON free_fixture TO authenticated;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub',other_id::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',other_id,'session_id',other_session,'role','authenticated','aal','aal2')::text,true) FROM free_fixture;
+DO $$ BEGIN BEGIN PERFORM licensing.admin_set_license(license_id,'grant_free',until_at,'Teste de outra conta',request_id) FROM free_fixture;RAISE EXCEPTION 'OTHER_USER_GRANTED_FREE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+SELECT set_config('request.jwt.claim.sub',manager_id::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',manager_id,'session_id',session_id,'role','authenticated','aal','aal1')::text,true) FROM free_fixture;
+DO $$ BEGIN BEGIN PERFORM licensing.admin_set_license(license_id,'grant_free',until_at,'Teste sem MFA',request_id) FROM free_fixture;RAISE EXCEPTION 'AL1_GRANTED_FREE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',manager_id,'session_id',session_id,'role','authenticated','aal','aal2')::text,true) FROM free_fixture;
+DO $$ BEGIN BEGIN PERFORM licensing.admin_set_license(license_id,'grant_free',now()-interval '1 day','Data inválida',gen_random_uuid()) FROM free_fixture;RAISE EXCEPTION 'PAST_DATE_ACCEPTED';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'FUTURE_DATE_REQUIRED' THEN RAISE;END IF;END;END $$;
+SELECT licensing.admin_set_license(license_id,'grant_free',until_at,'Homologação fictícia',request_id) FROM free_fixture;
+SELECT licensing.admin_set_license(license_id,'grant_free',until_at,'Homologação fictícia',request_id) FROM free_fixture;
+RESET ROLE;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM licensing.licenses l JOIN free_fixture f ON f.license_id=l.id WHERE l.status='active' AND l.complimentary AND l.valid_until=f.until_at AND l.amount_minor=0 AND NOT l.test_mode) THEN RAISE EXCEPTION 'FREE_LICENSE_NOT_RECORDED';END IF;
+ IF (SELECT count(*) FROM licensing.events e JOIN free_fixture f ON f.license_id=e.license_id WHERE e.action='grant_free')<>1 THEN RAISE EXCEPTION 'DUPLICATED_FREE_EVENT';END IF;
+ IF licensing_private.license_live('__LICENSE__') THEN RAISE EXCEPTION 'OPERATIONAL_ACCESS_ACTIVATED';END IF;
+ IF (SELECT count(*) FROM licensing.payments)<>(SELECT payments FROM free_fixture) THEN RAISE EXCEPTION 'FREE_LICENSE_CREATED_PAYMENT';END IF;
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT licensing.admin_set_license(license_id,'revoke_free',NULL,'Retirada fictícia',gen_random_uuid()) FROM free_fixture;
+RESET ROLE;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM licensing.licenses WHERE id='__LICENSE__' AND status='cancelled' AND NOT complimentary) THEN RAISE EXCEPTION 'FREE_LICENSE_NOT_REVOKED';END IF;
+ IF NOT EXISTS(SELECT 1 FROM licensing.events WHERE license_id='__LICENSE__' AND action='grant_free') OR NOT EXISTS(SELECT 1 FROM licensing.events WHERE license_id='__LICENSE__' AND action='revoke_free') THEN RAISE EXCEPTION 'AUDIT_HISTORY_MISSING';END IF;
+ IF EXISTS(SELECT 1 FROM licensing_private.backend_configuration WHERE operational_enabled OR billing_enabled OR offline_enabled OR production_approved) OR EXISTS(SELECT 1 FROM licensing_private.operational_enrollments WHERE enforce) THEN RAISE EXCEPTION 'REAL_CONTROLS_ENABLED';END IF;
+END $$;
+ROLLBACK;
