@@ -1,5 +1,6 @@
 import { useFieldSync } from '../../context/FieldSyncContext';
 import React, { useState, useEffect } from 'react';
+import {applicationReview} from '../../lib/reviewMode';
 import Navbar from './Navbar';
 import Topbar from './Topbar';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -110,6 +111,7 @@ const Layout: React.FC = () => {
           className="flex-1 px-4 lg:px-6 py-4 lg:py-6 pb-20 pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-6"
         >
           <div className="max-w-[1600px] mx-auto">
+            {applicationReview&&<aside role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">HOMOLOGAÇÃO DO APLICATIVO · SOMENTE CONSULTA. Salvamentos e sincronização de pendências bloqueados. Para lançar dados, use o aplicativo habitual.</aside>}
             <OperationalPilotNotices/>
             {!isOnline && (
               <div className="mb-4 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-center gap-2">

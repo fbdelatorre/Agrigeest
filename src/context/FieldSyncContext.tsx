@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import {applicationReview} from '../lib/reviewMode';
 import { syncFieldSubmission } from '../lib/fieldData';
 import { discardFieldEntry, readFieldQueue, writeFieldEntry, type FieldDraft, type QueueEntry } from '../lib/fieldQueue';
 import { supabase,licensedApplication,authStorageKey } from '../lib/supabase';
@@ -70,7 +71,7 @@ export function FieldSyncProvider({ scope, userId, institutionId, children }: {
   }, [refresh, scope]);
 
   useEffect(() => {
-    if (!scope || !isOnline) return;
+    if (!scope || !isOnline || applicationReview) return;
     const controller = new AbortController();
     const { signal } = controller;
     let running = false;

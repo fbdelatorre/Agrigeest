@@ -1,4 +1,5 @@
 import { nativeFieldStore } from './nativeFieldStore';
+import {assertReviewWritable} from './reviewMode';
 import type { FieldSubmission, RecommendedProduct } from './fieldData';
 
 export type FieldDraft =
@@ -53,6 +54,7 @@ export async function readFieldQueue(scope: string): Promise<QueueEntry[]> {
 }
 
 export function writeFieldEntry(entry: QueueEntry) {
+  assertReviewWritable();
   try{const key='agrigest:field-scopes:'+entry.userId,scopes=JSON.parse(localStorage.getItem(key)??'[]');if(Array.isArray(scopes)&&!scopes.includes(entry.scope))localStorage.setItem(key,JSON.stringify([...scopes,entry.scope]));}catch{/* Registry is optional; never remove a draft if storage is full. */}
   const native = nativeFieldStore();
   if (native) return native.put({
@@ -75,6 +77,7 @@ export async function readUserFieldQueue(userId:string,currentInstitution?:strin
 }
 
 export async function discardFieldEntry(scope: string, id: string) {
+  assertReviewWritable();
   const native = nativeFieldStore();
   if (native) return native.discard(scope, id);
   const db = await database();

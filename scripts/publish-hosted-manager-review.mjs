@@ -3,9 +3,10 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-assert.equal(process.argv[2],'--draft-only');
-const pointer='checks.local/licensing-local/latest-hosted-manager-review.local.json',state=JSON.parse(await readFile(pointer,'utf8'));assert.ok(state.prepared&&state.readOnlyManager&&state.publicCredentialsOnly&&!state.published&&!state.deployId);
+assert.ok(['--draft-only','--draft-app-only'].includes(process.argv[2]));const application=process.argv[2]==='--draft-app-only';
+const pointer='checks.local/licensing-local/latest-hosted-'+(application?'application':'manager')+'-review.local.json',state=JSON.parse(await readFile(pointer,'utf8'));assert.ok(state.prepared&&(application?state.applicationReview&&state.readOnly:state.readOnlyManager)&&state.publicCredentialsOnly&&!state.published&&!state.deployId);
 const browser=JSON.parse(await readFile(join(state.folder,'browser-result.json'),'utf8'));assert.ok(browser.passed);
+if(application)assert.ok(browser.writesBlocked&&browser.queuePreserved&&browser.offlineShell);
 if(state.ownerReviewLicense)assert.ok(browser.ownerReviewPassed&&browser.otherAccountBlocked&&browser.noMutationControls);
 if(state.freeTestLicense){assert.ok(browser.onlyFictitiousLicenseControls&&browser.grantRevokeAndHistoryPassed);const test=JSON.parse(await readFile('checks.local/licensing-local/latest-hosted-free-test.local.json','utf8'));assert.ok(test.rehearsed&&test.remoteDataChanged===false);assert.equal(test.license,state.freeTestLicense);}
 const token=(await readFile('checks.local/licensing-local/netlify-auth.local.txt','utf8')).trim();assert.ok(token.length>20&&!/\s/.test(token));
@@ -20,6 +21,6 @@ try{
  const url=new URL(ready.deploy_ssl_url??ready.deploy_url);assert.equal(url.protocol,'https:');assert.match(url.hostname,/^[a-f0-9]{24}--agrigeest\.netlify\.app$/);
  const after=await request('/sites/'+before.id);assert.equal(after.published_deploy?.id,before.published_deploy.id);
  state.url=url.origin;state.published=true;state.productionUnchanged=true;delete state.failure;
- console.log('PASS: consulta publicada em '+state.url+'. Site principal preservado; '+(state.ownerReviewLicense?'acesso restrito ao proprietário no servidor.':'acesso administrativo protegido por MFA no servidor.'));
+ console.log('PASS: consulta publicada em '+state.url+'. Site principal preservado; '+(application?'PWA separado com bloqueio de gravações.':state.ownerReviewLicense?'acesso restrito ao proprietário no servidor.':'acesso administrativo protegido por MFA no servidor.'));
 }catch(e){state.failure=e.message;console.error('FAIL: '+e.message);process.exitCode=1;}
 finally{await writeFile(pointer,JSON.stringify(state,null,2));await writeFile(join(state.folder,'deploy-result.json'),JSON.stringify(state,null,2));}
