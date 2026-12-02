@@ -16,7 +16,7 @@ export function createOfflineAuthorizationHandler({audience,signer,authenticate,
  if(typeof audience!=='string'||!/^agrigest(?:-local-pilot-offline|-offline-v1:[a-z]{20})$/.test(audience)||!signer?.sign||!Array.isArray(allowedOrigins)||allowedOrigins.some(o=>typeof o!=='string'||o==='*'))throw Error('OFFLINE_NOT_CONFIGURED');
  return async request=>{
   const origin=request.headers.get('origin'),headers={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
-  if(origin&&allowedOrigins.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-agrigest-institution-id';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
+  if(origin&&allowedOrigins.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-application-name,x-agrigest-institution-id,x-supabase-api-version';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
   const reply=(status,error)=>new Response(JSON.stringify(error),{status,headers});
   if(origin&&!allowedOrigins.includes(origin))return reply(403,{error:'ORIGIN_NOT_ALLOWED'});
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});

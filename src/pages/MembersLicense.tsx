@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {supabase} from '../lib/supabase';
+import {supabase,operationalPilot} from '../lib/supabase';
 import {useAppContext} from '../context/AppContext';
 import {usePilotAccess,usePilotControls} from '../features/licensing/OperationalPilotGate';
 import OwnerDevices from '../features/licensing/OwnerDevices';
@@ -51,7 +51,7 @@ export default function MembersLicense(){
    <h2 className="text-xl font-semibold">Membros da equipe</h2>
    <Link className="block underline" to="/consultancy-team">Equipe da consultoria e fazendas dos funcionários</Link>
    {team&&organization?<OperationalTeam org={organization.id} active={organization.active} team={team} ownerEmail={profile.email} refresh={refresh}/>:<p>{access.role==='owner'?'Carregando equipe…':'Sua função: '+roleName(access.role)+'. A gestão da equipe fica com o proprietário.'}</p>}
-   <p className="text-sm text-gray-600">Convites e alterações da equipe utilizam somente esta cópia local. Contratação de adicionais terá uma etapa própria nesta integração.</p>
+   <p className="text-sm text-gray-600">{operationalPilot?'Convites e alterações da equipe utilizam somente esta cópia local.':'As alterações da equipe pertencem a esta fazenda e ficam registradas no servidor.'} Contratação de adicionais depende da liberação comercial da cobrança.</p>
   </section>
   {team&&organization&&access.role==='owner'&&<section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6 space-y-3"><h2 className="text-xl font-semibold">Consultorias da fazenda</h2><OperationalConsultants org={organization.id} active={organization.active} grants={team.consultants} refresh={refresh}/></section>}
  </div>;

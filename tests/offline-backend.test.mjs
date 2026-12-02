@@ -9,6 +9,14 @@ const payload=()=>({version:1,aud:audience,sub:actor.id,session_id:actor.session
 const request=(body=args,headers={})=>new Request('https://example.test/functions/v1/offline-authorization',{method:'POST',headers:{origin,authorization:'Bearer fictitious','x-agrigest-institution-id':id(5),...headers},body:JSON.stringify(body)});
 const handler=options=>createOfflineAuthorizationHandler({audience,signer,allowedOrigins:[origin],authenticate:async()=>actor,authorize:async()=>payload(),...options});
 
+test('offline preview is pinned to one exact deployment and allows SDK preflight headers',async()=>{
+ const portal='https://'+'c'.repeat(24)+'--agrigeest.netlify.app',config={SUPABASE_URL:`https://${project}.supabase.co`,SUPABASE_ANON_KEY:'public-test-key',AGRIGEST_PROJECT_REF:project,AGRIGEST_OFFLINE_ENABLED:'true',AGRIGEST_OFFLINE_AUDIENCE:audience,AGRIGEST_OFFLINE_SIGNING_PRIVATE_JWK:JSON.stringify(privateJwk),AGRIGEST_OFFLINE_SIGNING_KID:signer.publicConfig.kid,AGRIGEST_OFFLINE_PORTAL:portal};
+ const runtime=await createHostedOfflineHandler(k=>config[k],()=>{throw Error('No backend call for preflight');});
+ const response=await runtime(new Request('https://edge.test',{method:'OPTIONS',headers:{origin:portal,'Access-Control-Request-Headers':'x-application-name,x-supabase-api-version,authorization'}}));assert.equal(response.status,204);assert.equal(response.headers.get('Access-Control-Allow-Origin'),portal);assert.ok(response.headers.get('Access-Control-Allow-Headers').includes('x-application-name'));
+ assert.equal((await runtime(new Request('https://edge.test',{method:'OPTIONS',headers:{origin:'https://'+'b'.repeat(24)+'--agrigeest.netlify.app'}}))).status,403);
+ const bad=await createHostedOfflineHandler(k=>({...config,AGRIGEST_OFFLINE_PORTAL:'https://foreign.test'})[k]);assert.equal((await bad(request())).status,503);
+});
+
 test('hosted-compatible signature verifies only with pinned public key and explicit project audience',async()=>{
  const response=await handler()(request());assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');const token=await response.json(),expected={user:actor.id,sessionId:actor.sessionId,institution:id(5),installation:args.p_installation,secret,audience};
  assert.equal((await verifyOfflineGrant(token,signer.publicConfig,expected)).active,true);
