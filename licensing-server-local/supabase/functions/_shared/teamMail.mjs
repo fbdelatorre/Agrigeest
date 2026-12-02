@@ -1,5 +1,5 @@
 // Server-only transport. Neither credentials nor provider errors reach clients.
-export const invitationPortal = 'https://agrigeest.netlify.app/convite';
+export {invitationPortal} from './invitationPortal.mjs';
 const senderDomain = 'xn--dzsoluoesagricolas-dvb.com.br';
 export function createResendInvitationSender({apiKey, from, fetchImpl = fetch}) {
  if(typeof apiKey !== 'string' || !/^re_[A-Za-z0-9_-]+$/.test(apiKey) ||

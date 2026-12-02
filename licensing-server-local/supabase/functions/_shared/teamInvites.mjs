@@ -1,7 +1,7 @@
-import {invitationPortal} from './teamMail.mjs';
+import {isTrustedInvitationPortal} from './invitationPortal.mjs';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 export function createTeamInviteHandler({authenticate,create,markDelivery,send,secret,localOnly,commercial=false,portalUrl='http://127.0.0.1:4180/'}){
- if(!(commercial&&!localOnly ? portalUrl===invitationPortal : ['http://127.0.0.1:4180/','http://127.0.0.1:48780/convite'].includes(portalUrl)))throw Error('UNTRUSTED_INVITATION_PORTAL');
+ if(!(commercial&&!localOnly ? isTrustedInvitationPortal(portalUrl) : ['http://127.0.0.1:4180/','http://127.0.0.1:48780/convite'].includes(portalUrl)))throw Error('UNTRUSTED_INVITATION_PORTAL');
  const origins=['tauri://localhost','http://tauri.localhost','https://tauri.localhost'];
  if(localOnly)origins.push('http://127.0.0.1:4180','http://127.0.0.1:5173');
  origins.push(new URL(portalUrl).origin);

@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createResendInvitationSender,invitationPortal} from '../licensing-server-local/supabase/functions/_shared/teamMail.mjs';
 import {createTeamInviteHandler} from '../licensing-server-local/supabase/functions/_shared/teamInvites.mjs';
+import {isTrustedInvitationPortal} from '../licensing-server-local/supabase/functions/_shared/invitationPortal.mjs';
+test('invitation preview portal is restricted to the owned site and exact route',()=>{
+ assert.equal(isTrustedInvitationPortal('https://'+'a'.repeat(24)+'--agrigeest.netlify.app/convite'),true);
+ for(const url of ['https://attacker--agrigeest.netlify.app/convite','https://'+'a'.repeat(24)+'--agrigeest.netlify.app.attacker.test/convite','https://'+'a'.repeat(24)+'--agrigeest.netlify.app/convite?next=foreign','https://'+'a'.repeat(24)+'--agrigeest.netlify.app/elsewhere'])assert.equal(isTrustedInvitationPortal(url),false);
+});
 const credentials={apiKey:'re_unit_test_only',from:'acesso@xn--dzsoluoesagricolas-dvb.com.br'};
 test('Resend transport pins provider, sender and retry key; never exposes provider secrets',async()=>{
  const calls=[],id=randomUUID();

@@ -31,7 +31,7 @@ try{
  assert.ok(ready,'Draft ainda em processamento: consultar antes de criar outra tentativa.');
  const url=new URL(ready.deploy_ssl_url??ready.deploy_url);assert.equal(url.protocol,'https:');assert.ok(url.hostname.endsWith('--agrigeest.netlify.app'));
  const after=await request('/sites/'+before.id);assert.equal(after.published_deploy?.id,before.published_deploy.id,'Publicação principal mudou: revisar antes de prosseguir.');
- state.published=true;state.url=url.origin;state.productionUnchanged=true;state.authRedirectsConfigured=false;state.redirectsRequired=[state.url+'/login',state.url+'/recuperar-senha'];delete state.failure;
+ state.published=true;state.url=url.origin;state.productionUnchanged=true;state.authRedirectsConfigured=false;state.redirectsRequired=[state.url+'/login',state.url+'/recuperar-senha',...(state.invitationTestOrganizationId?[state.url+'/convite']:[])];delete state.failure;
  console.log('PASS: draft de autenticação publicado em '+state.url+'. Publicação principal preservada. Falta autorizar os dois retornos no Supabase antes dos testes reais de email.');
 }catch(e){state.failure=e.message;console.error('FAIL: '+e.message);process.exitCode=1;}
 finally{await writeFile(pointer,JSON.stringify(state,null,2));await writeFile(join(state.folder,'deploy-result.json'),JSON.stringify(state,null,2));}

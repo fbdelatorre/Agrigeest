@@ -14,6 +14,9 @@ if(!publicKey.startsWith('sb_publishable_')){const payload=JSON.parse(Buffer.fro
 const folder=join(index.folder,'auth-web-'+randomBytes(6).toString('hex')),dist=join(folder,'dist');await mkdir(folder);
 const env={...process.env};for(const name of Object.keys(env))if(/^VITE_|SUPABASE_|ASAAS_|SECRET|API_KEY|TOKEN|PASSWORD/.test(name))delete env[name];
 Object.assign(env,{VITE_SUPABASE_URL:`https://${project}.supabase.co`,VITE_SUPABASE_ANON_KEY:publicKey,VITE_OPERATIONAL_PILOT:'false',VITE_LICENSING_COMMERCIAL:'false'});
+let invitationTest;
+try{invitationTest=JSON.parse(await readFile('checks.local/licensing-local/latest-hosted-invitation-test.local.json','utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+if(invitationTest){assert.ok(invitationTest.rehearsed&&invitationTest.project===project);assert.match(invitationTest.organization,/^[a-f0-9-]{36}$/i);env.VITE_INVITE_HOMOLOGATION_ORG_ID=invitationTest.organization;}
 const result=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build','--config','auth-homologation/vite.config.ts','--mode','auth-homologation','--outDir',dist],{env,encoding:'utf8',windowsHide:true,timeout:120000,maxBuffer:16*1024*1024});
 await writeFile(join(folder,'build.log'),result.stdout+result.stderr);assert.equal(result.status,0,'Build de autenticação não concluído.');
 await writeFile(join(dist,'_redirects'),'/* /index.html 200\n');
@@ -27,6 +30,6 @@ await writeFile(join(dist,'_headers'),`/*
 const files=[];
 async function scan(base=''){for(const entry of await readdir(join(dist,base),{withFileTypes:true})){const name=base?base+'/'+entry.name:entry.name;if(entry.isDirectory())await scan(name);else{assert.ok(name==='index.html'||['_headers','_redirects'].includes(name)||/^assets\/[A-Za-z0-9_.-]+\.(js|css|woff2?|svg|png)$/.test(name),'Arquivo não permitido no preview.');const value=await readFile(join(dist,name));assert.ok(!value.includes(Buffer.from('AGRIGEST_OFFLINE_SIGNING_PRIVATE_JWK')));files.push({name,sha1:createHash('sha1').update(value).digest('hex'),sha256:createHash('sha256').update(value).digest('hex')});}}}
 await scan();assert.ok(files.some(f=>f.name==='index.html'));
-const state={folder,dist,project,files,prepared:true,authOnly:true,noFarmWriteUi:true,noServiceWorker:true,publicCredentialsOnly:true,published:false};
+const state={folder,dist,project,files,prepared:true,authOnly:true,noFarmWriteUi:true,noServiceWorker:true,publicCredentialsOnly:true,published:false,invitationTestOrganizationId:invitationTest?.organization};
 await writeFile(join(folder,'manifest.json'),JSON.stringify(state,null,2));await writeFile('checks.local/licensing-local/latest-auth-web.local.json',JSON.stringify(state,null,2));
 console.log('PASS: preview de autenticação compilado com Supabase real e apenas chave pública; sem formulários agrícolas nem service worker. Ainda não publicado.');

@@ -11,9 +11,11 @@ const run=(args,timeout=90000)=>spawnSync(cli,args,{env,cwd:resolve('.'),windows
 const query=async(sql,name)=>{const file=join(folder,name+'.sql');await writeFile(file,sql);const r=run(['db','query','--remote='+previous.sourceProject,'--read-only','--file',file,'--output','json','--log-level','error']);await writeFile(join(folder,name+'.output.private.json'),r.stdout??'');await writeFile(join(folder,name+'.errors.private.log'),r.stderr??'');if(r.status!==0)throw Error('A leitura de controle falhou.');return JSON.parse(r.stdout).rows;};
 const manifest={at:new Date().toISOString(),sourceProject:previous.sourceProject,method:'Supabase CLI pg_dump with temporary login role',applicationDataModified:false,productionRestore:false,complete:false,restored:false,files:[]};
 try{
- const before=(await query("SELECT current_setting('transaction_read_only')='on' AS read_only,(SELECT count(*) FROM storage.objects) AS objects,(SELECT count(*) FROM storage.buckets) AS buckets,(SELECT count(*) FROM vault.secrets) AS vault_secrets;",'before-storage'))[0];if(before.read_only!==true)throw Error('Somente leitura não confirmado.');
+ const before=(await query("SELECT current_setting('transaction_read_only')='on' AS read_only,(SELECT count(*) FROM storage.objects) AS objects,(SELECT count(*) FROM storage.buckets) AS buckets,(SELECT count(*) FROM vault.secrets) AS vault_secrets,to_regnamespace('licensing') IS NOT NULL AS licensing_schema,to_regnamespace('licensing_private') IS NOT NULL AS licensing_private_schema;",'before-storage'))[0];if(before.read_only!==true)throw Error('Somente leitura não confirmado.');
  manifest.storageBefore=before;
- const parts=[['schema-all.sql',['--keep-comments','--schema','auth,extensions,graphql,graphql_public,pgbouncer,public,realtime,storage,supabase_migrations,vault']],['data.sql',['--data-only','--use-copy']],['roles.sql',['--role-only']]];
+ const schemas=['auth','extensions','graphql','graphql_public','pgbouncer','public','realtime','storage','supabase_migrations','vault'];
+ if(before.licensing_schema)schemas.push('licensing');if(before.licensing_private_schema)schemas.push('licensing_private');
+ const parts=[['schema-all.sql',['--keep-comments','--schema',schemas.join(',')]],['data.sql',['--data-only','--use-copy']],['roles.sql',['--role-only']]];
  for(const [name,flags] of parts){
   const file=join(folder,name),r=run(['db','dump','--remote='+previous.sourceProject,'--file',file,...flags,'--output-format','json','--log-level','error']);
   await writeFile(join(folder,name+'.output.private.log'),r.stdout??'');await writeFile(join(folder,name+'.errors.private.log'),r.stderr??'');

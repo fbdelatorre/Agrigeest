@@ -8,6 +8,7 @@ import {validRegistrationPassword,registrationPasswordHint} from '../src/feature
 import PasswordRecovery from '../src/pages/auth/PasswordRecovery';
 import '../src/index.css';
 import './style.css';
+import HostedInviteTest from './HostedInviteTest';
 
 function Account({register=false}:{register?:boolean}){
  const navigate=useNavigate(),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[name,setName]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
@@ -60,6 +61,7 @@ function Connection({session}:{session:Session|null}){
  return <section className="auth-card"><h1>Conta conectada</h1><p>{session.user.email}</p><p>O login foi validado pelo Supabase real.</p>
   <button disabled={busy} onClick={()=>void check()}>{busy?'Conferindo…':'Verificar leitura da fazenda'}</button>
   {notice&&<p role="status">{notice}</p>}
+  {import.meta.env.VITE_INVITE_HOMOLOGATION_ORG_ID&&<Link to="/convite">Testar convite hospedado</Link>}
   <button onClick={()=>void supabase.auth.signOut({scope:'local'})}>Sair desta página de teste</button>
  </section>;
 }
@@ -75,6 +77,7 @@ function Preview(){
    <Route path="/login" element={session?<Connection session={session}/>:<Account/>}/>
    <Route path="/cadastro" element={session?<Connection session={session}/>:<Account register/>}/>
    <Route path="/recuperar-senha" element={<PasswordRecovery/>}/>
+   <Route path="/convite" element={<HostedInviteTest session={session}/>}/>
    <Route path="*" element={<Connection session={session}/>}/>
   </Routes>}
  </>;

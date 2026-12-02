@@ -1,10 +1,11 @@
 // Hosted rollout is opt-in. Local pilot behavior remains independent.
-export function holdHostedLicensing(env){
+export function holdHostedLicensing(env,capability='all'){
  try{
   const url=new URL(env('SUPABASE_URL')??'');
   if(['kong','127.0.0.1','localhost'].includes(url.hostname)&&url.protocol==='http:')return false;
   const project=env('AGRIGEST_PROJECT_REF')??'';
-  return !(/^[a-z]{20}$/.test(project)&&url.href===`https://${project}.supabase.co/`&&env('AGRIGEST_HOSTED_LICENSING_ENABLED')==='true');
+  const enabled=env('AGRIGEST_HOSTED_LICENSING_ENABLED')==='true'||(capability==='team-invite'&&env('AGRIGEST_HOSTED_TEAM_INVITES_ENABLED')==='true');
+  return !(/^[a-z]{20}$/.test(project)&&url.href===`https://${project}.supabase.co/`&&enabled);
  }catch{return true;}
 }
 export function licensingServerValue(env,name){

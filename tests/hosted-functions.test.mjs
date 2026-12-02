@@ -10,6 +10,9 @@ test('hosted licensing requires explicit enablement and matching project; local 
  assert.equal(holdHostedLicensing(env({...values,AGRIGEST_HOSTED_LICENSING_ENABLED:'true',AGRIGEST_PROJECT_REF:'b'.repeat(20)})),true);
  assert.equal(holdHostedLicensing(env({SUPABASE_URL:'http://kong:8000'})),false);
  assert.equal(holdHostedLicensing(env({})),true);
+ const invitationOnly={...values,AGRIGEST_HOSTED_TEAM_INVITES_ENABLED:'true'};
+ assert.equal(holdHostedLicensing(env(invitationOnly),'team-invite'),false);
+ assert.equal(holdHostedLicensing(env(invitationOnly)),true);
 });
 test('inactive endpoint refuses operations and foreign origins without returning credentials',async()=>{
  const request=(method,origin)=>new Request('https://edge.example.test',{method,headers:origin?{Origin:origin}:{}});
