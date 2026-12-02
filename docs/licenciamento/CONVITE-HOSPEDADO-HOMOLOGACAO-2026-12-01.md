@@ -30,10 +30,16 @@ A função `team-invite` foi republicada com sua chave de capacidade própria, a
 
 Os testes TypeScript, de convites, de feedback de recuperação, de portais e de bloqueio hospedado passaram. No navegador, respostas simuladas confirmaram envio pelo proprietário, recusa de outra conta, aceite pela conta correta e exibição da função sem links de operação. O preview publicado também abriu em desktop/celular. Não foi enviado convite real nesta etapa.
 
-## Aprovação específica pendente
+## Aprovação específica e conclusão da liberação
 
 A revisão automática rejeitou `scripts/configure-licensing-api.mjs --expose-licensing-only`: adicionar `licensing` à lista de schemas da API amplia a superfície pública e exige autorização explícita para esse ajuste exato. A alteração não foi executada, não foi contornada e foi solicitada aprovação ao usuário. `licensing_private` não será exposto. O script preserva os schemas existentes, confere uma única mudança declarada e preserva os outros parâmetros.
 
-Após essa autorização, executar o script de configuração da API. Somente depois de seu relatório aprovado será possível usar `scripts/publish-hosted-invitation-test.mjs --enable-test`, que exige esse artefato. Então conferir que JWT inválido/origem indevida são recusados, que as outras cinco funções continuam bloqueadas e que o usuário consegue enviar/aceitar o convite pela conta correta. O fluxo hospedado positivo continua pendente da autorização e do teste manual; não o marcar como concluído apenas pelos ensaios.
+Em 02/12/2026 o usuário respondeu explicitamente “eu autorizo”. A inclusão de somente `licensing` foi executada com os schemas anteriores preservados. O primeiro push recebeu timeout do provedor; a consulta seguinte confirmou que a alteração havia sido aplicada. A comparação foi repetida sem diferenças antes de registrar a conclusão, sem reenviar mudanças desnecessárias. Os demais parâmetros remotos permaneceram iguais.
+
+As chamadas reais confirmaram: `invitation_preview` rejeita token inexistente, `workspace_home` não permite consulta anônima e `licensing_private` continua fora dos schemas expostos, com `PGRST106` ao tentar selecioná-lo. A chave pública ativa foi comparada com a configuração do cliente e permaneceu igual; Auth e o REST público continuaram respondendo.
+
+Com o relatório da API aprovado, `scripts/publish-hosted-invitation-test.mjs --enable-test` habilitou somente a capacidade do convite de homologação e seu transporte de email. O bloqueio geral e o de offline continuaram falsos. JWT inválido e origem indevida foram recusados; as quatro funções Asaas e a de autorização offline continuam retornando bloqueio. Código das demais funções e hashes dos outros segredos ficaram iguais. Nenhum convite foi enviado pelos testes automatizados desta etapa.
+
+A conferência posterior confirmou que todas as licenças permanecem pendentes, nenhum controle comercial/agrícola foi ativado e o teste continua restrito à organização sem vínculo agrícola. O preview abriu em desktop e celular. O próximo passo manual é o proprietário entrar em `/convite`, enviar ao email da conta nova e o destinatário aceitar, conferindo Monitor de campo. O fluxo hospedado positivo continua pendente dessa execução manual; não o marcar como concluído somente pelos bloqueios e ensaios.
 
 Não repetir a instalação já concluída: para conferência, usar `prepare-hosted-invitation-test.mjs --verify-test-only`. Caso a permissão de 24 horas vença antes do teste, revisar o estado e preparar uma renovação controlada, sem ativar licenças. A main e o deploy principal permanecem intactos.

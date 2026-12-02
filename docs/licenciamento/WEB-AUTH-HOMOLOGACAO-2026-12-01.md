@@ -35,3 +35,5 @@ A tela passou a distinguir limite de envio, falha de conexão e falha do serviç
 A correção está publicada em `https://6b0f77fce1feb211a57472f9--agrigeest.netlify.app`. Seus retornos exatos foram adicionados com `scripts/configure-auth-preview-redirects.mjs --add-exact-preview-urls`, preservando os anteriores para emails já enviados e todos os demais parâmetros remotos. O site principal continua no mesmo deploy.
 
 Os testes do feedback de erro e o TypeScript passaram. O teste de navegador simulado confirmou bloqueio após sucesso, persistência ao recarregar e resposta ao HTTP 429 com mensagem e contagem corretas. O draft publicado também abriu em desktop e celular sem novos envios de formulário. A confirmação do recebimento e da conclusão do link real continua dependendo do usuário.
+
+O usuário posteriormente confirmou explicitamente o recebimento, a conclusão da troca de senha e o novo login na conta real. Também apresentou a nova conta conectada e confirmada sem fazenda. O teste seguinte de convite hospedado usa `https://6b0f8100c23726beec4f5c81--agrigeest.netlify.app`, preservando os endereços anteriores e o site principal.
