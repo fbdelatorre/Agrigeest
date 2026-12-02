@@ -25,3 +25,13 @@ Após o draft estar pronto, foram adicionados somente seus dois retornos exatos 
 `tests/auth-web-published.browser.mjs` passou no endereço real em desktop e celular: login, cadastro e recuperação abriram sem erros de página ou transbordamento horizontal e sem service worker. O teste não enviou formulários e não alterou contas. Continua pendente o teste manual com email do próprio usuário: login real e leitura, recuperação e confirmação do link e, para validar confirmação de cadastro, uma conta própria nova sem fazenda e sem função. A recuperação muda a senha da conta real. Não marcar emails como homologados antes do recebimento e da conclusão do link.
 
 As funções hospedadas e os controles de licença/cobrança continuam desativados. A main permanece intacta. O preview preparado não substitui a homologação futura do fluxo comercial habilitado.
+
+## Correção do intervalo de recuperação
+
+O usuário mostrou uma mensagem genérica de erro ao pedir recuperação. Os logs de Auth confirmaram um primeiro pedido aceito (HTTP 200), seguido de HTTP 429 `over_email_send_rate_limit` por novas tentativas antes do intervalo mínimo de um minuto. Uma única solicitação de diagnóstico para a conta do proprietário também foi aceita. Nenhuma senha foi alterada automaticamente; deve ser usado o email de recuperação mais recente.
+
+A tela passou a distinguir limite de envio, falha de conexão e falha do serviço de email. Após sucesso, bloqueia novo envio durante 60 segundos, com contagem regressiva preservada em sessionStorage ao recarregar. Para HTTP 429, usa o tempo devolvido pelo servidor quando disponível. Normaliza o email e impede submissões repetidas enquanto ocupada. Não foram aumentados limites nem removidas proteções do Supabase.
+
+A correção está publicada em `https://6b0f77fce1feb211a57472f9--agrigeest.netlify.app`. Seus retornos exatos foram adicionados com `scripts/configure-auth-preview-redirects.mjs --add-exact-preview-urls`, preservando os anteriores para emails já enviados e todos os demais parâmetros remotos. O site principal continua no mesmo deploy.
+
+Os testes do feedback de erro e o TypeScript passaram. O teste de navegador simulado confirmou bloqueio após sucesso, persistência ao recarregar e resposta ao HTTP 429 com mensagem e contagem corretas. O draft publicado também abriu em desktop e celular sem novos envios de formulário. A confirmação do recebimento e da conclusão do link real continua dependendo do usuário.
