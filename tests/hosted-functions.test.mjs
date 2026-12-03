@@ -17,6 +17,11 @@ test('hosted licensing requires explicit enablement and matching project; local 
  assert.equal(holdHostedLicensing(env(offlineOnly),'offline'),false);
  assert.equal(holdHostedLicensing(env(offlineOnly)),true);
  assert.equal(holdHostedLicensing(env(offlineOnly),'team-invite'),true);
+ const reconciliationOnly={...values,AGRIGEST_HOSTED_RECONCILIATION_ENABLED:'true'};
+ assert.equal(holdHostedLicensing(env(reconciliationOnly),'reconciliation'),false);
+ assert.equal(holdHostedLicensing(env(reconciliationOnly)),true);
+ assert.equal(holdHostedLicensing(env(reconciliationOnly),'offline'),true);
+ assert.equal(holdHostedLicensing(env(reconciliationOnly),'team-invite'),true);
 });
 test('inactive endpoint refuses operations and foreign origins without returning credentials',async()=>{
  const request=(method,origin)=>new Request('https://edge.example.test',{method,headers:origin?{Origin:origin}:{}});

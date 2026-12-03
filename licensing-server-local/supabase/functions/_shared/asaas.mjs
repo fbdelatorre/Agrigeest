@@ -1,10 +1,15 @@
+import {isTrustedInvitationPortal} from './invitationPortal.mjs';
 const bases={sandbox:'https://api-sandbox.asaas.com/v3',production:'https://api.asaas.com/v3'};
 const id=value=>{if(typeof value!=='string'||!value||value.length>200||!/^[a-zA-Z0-9_-]+$/.test(value))throw Error('INVALID_PROVIDER_ID');return value;};
 export function createAsaasClient({environment='sandbox',apiKey,enableProduction=false,fetchImpl=fetch,onDiagnostic=()=>{},callbackBaseUrl}){
  if(!Object.hasOwn(bases,environment))throw Error('INVALID_ASAAS_ENVIRONMENT');
  if(environment==='production'&&!enableProduction)throw Error('ASAAS_PRODUCTION_NOT_ENABLED');
  if(typeof apiKey!=='string'||!apiKey.trim())throw Error('ASAAS_KEY_NOT_CONFIGURED');
- if(callbackBaseUrl!==undefined&&(environment!=='sandbox'||callbackBaseUrl!=='http://127.0.0.1:48780/pilot-plans'))throw Error('INVALID_CALLBACK_TARGET');
+ if(callbackBaseUrl!==undefined){
+  let trusted=false;
+  try{const url=new URL(callbackBaseUrl);trusted=url.pathname==='/pilot-plans'&&!url.search&&!url.hash&&!url.username&&!url.password&&isTrustedInvitationPortal(url.origin+'/convite')&&callbackBaseUrl===url.origin+'/pilot-plans';}catch{}
+  if(!trusted&&!(environment==='sandbox'&&callbackBaseUrl==='http://127.0.0.1:48780/pilot-plans'))throw Error('INVALID_CALLBACK_TARGET');
+ }
  const callback=callbackBaseUrl??'https://agrigeest.netlify.app/login';
  const request=async(method,path,body)=>{
   const response=await fetchImpl(bases[environment]+path,{method,redirect:'error',headers:{access_token:apiKey,'User-Agent':'AgriGest-Licensing/1.0','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
@@ -19,6 +24,7 @@ export function createAsaasClient({environment='sandbox',apiKey,enableProduction
  };
  return {
   async createRecurringCheckout({licenseId,requestId,label,period,amountMinor,nextDueDate}){
+   if(environment==='production'&&callbackBaseUrl===undefined)throw Error('PRODUCTION_CALLBACK_REQUIRED');
    if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||amountMinor>1000000000)throw Error('INVALID_AMOUNT');
    if(!['monthly','annual'].includes(period))throw Error('INVALID_PERIOD');
    if(typeof label!=='string'||!label.trim()||label.length>150)throw Error('INVALID_LABEL');

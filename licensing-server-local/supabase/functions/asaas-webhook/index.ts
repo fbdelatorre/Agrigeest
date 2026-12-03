@@ -3,12 +3,12 @@ import {createAsaasWebhookHandler} from '../_shared/asaas.mjs';
 
 async function start(){
  const serverValue=(name:string)=>licensingServerValue(key=>Deno.env.get(key),name);
- if(holdHostedLicensing(name=>Deno.env.get(name))){Deno.serve(inactiveHostedHandler);return;}
+ if(holdHostedLicensing(name=>Deno.env.get(name),'reconciliation')){Deno.serve(inactiveHostedHandler);return;}
 const environment=serverValue('ASAAS_ENV')??'sandbox';
 const secret=serverValue('ASAAS_WEBHOOK_TOKEN')??'';
 const url=Deno.env.get('SUPABASE_URL')??'';
 const key=Deno.env.get('SUPABASE_SECRET_KEY')??Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
-const productionEnabled=serverValue('ASAAS_ENABLE_PRODUCTION')==='true';
+const productionEnabled=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||serverValue('ASAAS_RECONCILIATION_ENABLED')==='true';
 const handler=createAsaasWebhookHandler({secret,enqueue:async(event:Record<string,unknown>)=>{
  if(!['sandbox','production'].includes(environment)||(environment==='production'&&!productionEnabled))throw Error('Invalid environment');
  const endpoint=new URL(url);if(!['kong','127.0.0.1','localhost','qnhykflwwihdpahvktmb.supabase.co'].includes(endpoint.hostname))throw Error('Invalid database target');

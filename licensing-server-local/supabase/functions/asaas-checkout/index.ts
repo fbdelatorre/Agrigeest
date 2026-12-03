@@ -21,7 +21,7 @@ async function call(name:string,args:Record<string,unknown>,bearer?:string){
  if(!response.ok)throw Error('RPC_UNAVAILABLE_'+name+'_'+response.status);return response.json();
 }
 let provider;
-try{provider=createAsaasClient({environment,enableProduction,apiKey:serverValue('ASAAS_API_KEY')??'',onDiagnostic:(info:unknown)=>console.warn('Asaas checkout diagnostic',JSON.stringify(info))});}catch{Deno.serve(()=>Response.json({error:'CHECKOUT_NOT_CONFIGURED'},{status:503}));}
+try{provider=createAsaasClient({environment,enableProduction,apiKey:serverValue('ASAAS_API_KEY')??'',callbackBaseUrl:serverValue('ASAAS_CALLBACK_URL')||undefined,onDiagnostic:(info:unknown)=>console.warn('Asaas checkout diagnostic',JSON.stringify(info))});}catch{Deno.serve(()=>Response.json({error:'CHECKOUT_NOT_CONFIGURED'},{status:503}));}
 if(provider)Deno.serve(createCheckoutHandler({environment,enableProduction,provider,
  onFailure:(info:unknown)=>console.warn('Checkout failure',JSON.stringify(info)),
  authenticate:async(request:Request)=>{

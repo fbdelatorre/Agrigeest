@@ -3,6 +3,17 @@ import assert from 'node:assert/strict';
 import {createAsaasClient,createAsaasWebhookHandler,normalizeAsaasEvent,validateWebhookToken} from '../licensing-server-local/supabase/functions/_shared/asaas.mjs';
 const secret='fictitious-webhook-secret-only-tests-1234567890';
 
+test('production checkout requires an explicit trusted return page and callbacks never confirm payment',async()=>{
+ const readOnly=createAsaasClient({environment:'production',enableProduction:true,apiKey:'fake',fetchImpl:async()=>Response.json({id:'pay_test'})});
+ assert.equal((await readOnly.getPayment('pay_test')).id,'pay_test');
+ await assert.rejects(readOnly.createRecurringCheckout({}),/PRODUCTION_CALLBACK_REQUIRED/);
+ for(const callbackBaseUrl of ['http://127.0.0.1:48780/pilot-plans','https://evil.example/pilot-plans','https://agrigeest.netlify.app/login','https://agrigeest.netlify.app/pilot-plans?redirect=evil','https://user@agrigeest.netlify.app/pilot-plans'])assert.throws(()=>createAsaasClient({environment:'production',enableProduction:true,apiKey:'fake',callbackBaseUrl}),/INVALID_CALLBACK_TARGET/);
+ const callbackBaseUrl='https://6b115d0b93ed291a616a8567--agrigeest.netlify.app/pilot-plans';
+ let body;const api=createAsaasClient({environment:'production',enableProduction:true,apiKey:'fake',callbackBaseUrl,fetchImpl:async(url,options)=>{assert.equal(url,'https://api.asaas.com/v3/checkouts');body=JSON.parse(options.body);return Response.json({id:'checkout_test'});}});
+ const result=await api.createRecurringCheckout({licenseId:'license',requestId:'request',label:'Plano',period:'monthly',amountMinor:1000,nextDueDate:'2026-12-03'});
+ assert.equal(body.callback.successUrl,callbackBaseUrl+'?payment=processing');assert.equal(body.callback.cancelUrl,callbackBaseUrl+'?payment=cancelled');assert.equal(body.callback.expiredUrl,callbackBaseUrl+'?payment=expired');assert.equal(result.confirmed,false);
+});
+
 test('recovery payment listing uses a fixed API, bounded offset and encoded date filters',async()=>{
  let target;const api=createAsaasClient({apiKey:'fictitious',fetchImpl:async url=>{target=new URL(url);return Response.json({data:[],hasMore:false});}});
  await api.listRecentPayments({since:'2026-11-22',until:'2026-11-25',offset:100});assert.equal(target.origin,'https://api-sandbox.asaas.com');assert.equal(target.pathname,'/v3/payments');assert.equal(target.searchParams.get('dateCreated[ge]'),'2026-11-22');assert.equal(target.searchParams.get('dateCreated[le]'),'2026-11-25');assert.equal(target.searchParams.get('limit'),'100');assert.equal(target.searchParams.get('offset'),'100');

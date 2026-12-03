@@ -2,15 +2,17 @@ import {holdHostedLicensing,inactiveHostedHandler,licensingServerValue} from '..
 import {createAsaasClient,validateWebhookToken} from '../_shared/asaas.mjs';
 import {createReconciler} from '../_shared/reconcile.mjs';
 import {createSubscriptionProcessor} from '../_shared/subscriptionChanges.mjs';
+import {verifyScheduledWorker} from '../_shared/scheduledWorker.mjs';
 
 async function start(){
  const serverValue=(name:string)=>licensingServerValue(key=>Deno.env.get(key),name);
- if(holdHostedLicensing(name=>Deno.env.get(name))){Deno.serve(inactiveHostedHandler);return;}
+ if(holdHostedLicensing(name=>Deno.env.get(name),'reconciliation')){Deno.serve(inactiveHostedHandler);return;}
 const url=Deno.env.get('SUPABASE_URL')??'';const endpoint=new URL(url);
 if(!['kong','127.0.0.1','localhost','qnhykflwwihdpahvktmb.supabase.co'].includes(endpoint.hostname)||(endpoint.hostname.endsWith('.supabase.co')&&endpoint.protocol!=='https:'))throw Error('Invalid database target');
 const key=Deno.env.get('SUPABASE_SECRET_KEY')??Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const publicKey=Deno.env.get('SUPABASE_ANON_KEY')??'';
-const environment=serverValue('ASAAS_ENV')??'sandbox';const enableProduction=serverValue('ASAAS_ENABLE_PRODUCTION')==='true';
+const environment=serverValue('ASAAS_ENV')??'sandbox';const enableProduction=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||serverValue('ASAAS_RECONCILIATION_ENABLED')==='true';
+const fullBilling=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||environment==='sandbox';
 const workerToken=serverValue('ASAAS_RECONCILE_TOKEN')??'';
 async function rpc(name:string,args:Record<string,unknown>,bearer?:string){
  const headers:Record<string,string>={apikey:bearer?publicKey:key,'Content-Type':'application/json','Content-Profile':'licensing'};
@@ -41,7 +43,8 @@ Deno.serve(async(request:Request)=>{
  if(request.method!=='POST')return reply(405,{error:'METHOD_NOT_ALLOWED'});
  if(request.headers.get('x-agrigest-expected-environment')&&request.headers.get('x-agrigest-expected-environment')!==environment)return reply(409,{error:'ENVIRONMENT_MISMATCH'});
  try{
-  const worker=await validateWebhookToken(request.headers.get('x-agrigest-worker-token'),workerToken);
+  const scheduled=await verifyScheduledWorker(request.headers,workerToken);
+  const worker=scheduled||await validateWebhookToken(request.headers.get('x-agrigest-worker-token'),workerToken);
   if(!worker){
    const bearer=request.headers.get('authorization');if(!bearer?.startsWith('Bearer '))return reply(401,{error:'AUTH_REQUIRED'});
    const auth=await fetch(url+'/auth/v1/user',{headers:{apikey:publicKey,Authorization:bearer},redirect:'error',signal:AbortSignal.timeout(15000)});
@@ -54,7 +57,8 @@ Deno.serve(async(request:Request)=>{
   const text=new TextDecoder().decode(bytes);
   let body;try{body=text?JSON.parse(text):{};}catch{return reply(400,{error:'INVALID_BODY'});}
   if(!body||Array.isArray(body)||Object.keys(body).some(k=>k!=='event_id')||(body.event_id!==undefined&&(typeof body.event_id!=='string'||!/^evt_[^\s\x00-\x1f]{1,240}$/.test(body.event_id))))return reply(400,{error:'INVALID_BODY'});
-  if(!body.event_id){const result=await subscriptionChanges();if(result.state!=='idle')return reply(200,result);}
+  if(scheduled&&Object.keys(body).length)return reply(400,{error:'INVALID_SCHEDULED_BODY'});
+  if(!body.event_id&&fullBilling){const result=await subscriptionChanges();if(result.state!=='idle')return reply(200,result);}
   return reply(200,await reconcile(body.event_id??null));
  }catch{return reply(503,{error:'RECONCILIATION_UNAVAILABLE'});}
 });

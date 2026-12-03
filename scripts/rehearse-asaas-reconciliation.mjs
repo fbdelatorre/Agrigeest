@@ -1,0 +1,32 @@
+import {readFile,writeFile} from 'node:fs/promises';import {writeFileSync} from 'node:fs';import {join} from 'node:path';import {spawnSync} from 'node:child_process';import {randomBytes} from 'node:crypto';import assert from 'node:assert/strict';
+assert.equal(process.argv[2],'--isolated-only');
+const state=JSON.parse(await readFile('checks.local/licensing-local/latest-asaas-reconciliation.local.json','utf8')),index=JSON.parse(await readFile('checks.local/latest-production-backup.local.json','utf8')),manifest=JSON.parse(await readFile(join(index.folder,'manifest.json'),'utf8'));assert.ok(manifest.fullBackupComplete&&manifest.nativeCopyValuesVerified&&manifest.restored);
+const restore=manifest.restore,password=(await readFile(join(restore.folder,'quarantine.env'),'utf8')).split(/\r?\n/).find(l=>l.startsWith('POSTGRES_PASSWORD='))?.slice(18);assert.match(password??'',/^[a-f0-9]{64}$/);
+const docker=join(process.env.LOCALAPPDATA,'Programs/DockerDesktop/resources/bin/docker.exe'),env={...process.env,PGPASSWORD:password},database='agrigest_reconcile_'+randomBytes(6).toString('hex');
+function run(args,input,encoding='utf8'){const r=spawnSync(docker,args,{env,input,encoding,windowsHide:true,timeout:120000,maxBuffer:128*1024*1024});if(r.status!==0)writeFileSync(join(state.folder,'rehearsal-error.private.log'),String(r.stderr));assert.equal(r.status,0,'ISOLATED_COMMAND_FAILED');return r.stdout;}
+const sql=body=>run(['exec','-i','-e','PGPASSWORD',restore.container,'psql','-X','-w','-qAt','-v','ON_ERROR_STOP=1','-U','supabase_admin','-d',database],body);
+const info=JSON.parse(run(['inspect','--format','{{json .}}',restore.container]));assert.equal(info.HostConfig.NetworkMode,'none');assert.equal(Object.keys(info.HostConfig.PortBindings??{}).length,0);run(['start',restore.container]);
+let ready=false;for(let attempt=0;attempt<40;attempt++){const probe=spawnSync(docker,['exec',restore.container,'pg_isready','-U','supabase_admin','-d',restore.database],{encoding:'utf8',windowsHide:true});if(probe.status===0){ready=true;break;}await new Promise(r=>setTimeout(r,250));}assert.ok(ready,'ISOLATED_DATABASE_NOT_READY');
+run(['exec','-e','PGPASSWORD',restore.container,'createdb','-w','-U','supabase_admin','-T','template0',database]);
+const dump=run(['exec','-e','PGPASSWORD',restore.container,'pg_dump','-w','-U','supabase_admin','-d',restore.database,'-Fc','--no-owner'],undefined,null);run(['exec','-i','-e','PGPASSWORD',restore.container,'pg_restore','-w','-U','supabase_admin','-d',database,'--single-transaction','--exit-on-error'],dump);
+const snapshot=(await readFile('licensing-server-local/release/snapshot.sql','utf8')).replace(/;\s*$/,''),inventory=()=>JSON.parse(sql('SELECT v FROM ('+snapshot+')s(v);').trim()),before=inventory();
+sql(await readFile(join(state.folder,'install.sql'),'utf8'));
+sql(`BEGIN;
+DO $$ BEGIN BEGIN PERFORM licensing_private.require_reconciliation('production');RAISE EXCEPTION 'DISABLED_GATE_FAILED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+UPDATE licensing_private.reconciliation_configuration SET enabled=true WHERE singleton;
+DO $$ BEGIN PERFORM licensing_private.require_reconciliation('production');BEGIN PERFORM licensing_private.require_backend('production','billing');RAISE EXCEPTION 'SALES_WERE_ENABLED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM licensing.ingest_asaas_event('production','{"id":"evt_isolated","event":"CHECKOUT_CREATED"}');RAISE EXCEPTION 'CLIENT_INGEST_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+RESET ROLE;SET LOCAL ROLE service_role;
+SELECT licensing.ingest_asaas_event('production','{"id":"evt_isolated","event":"CHECKOUT_CREATED"}');
+SELECT licensing.ingest_asaas_event('production','{"id":"evt_isolated","event":"CHECKOUT_CREATED"}');
+RESET ROLE;
+DO $$ DECLARE job jsonb;BEGIN
+ IF (SELECT count(*) FROM licensing_private.asaas_inbox WHERE event_id='evt_isolated')<>1 THEN RAISE EXCEPTION 'DEDUPE_FAILED';END IF;
+ BEGIN PERFORM licensing.ingest_asaas_event('sandbox','{"id":"evt_wrong_env","event":"CHECKOUT_CREATED"}');RAISE EXCEPTION 'ENVIRONMENT_GATE_FAILED';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'BILLING_ENVIRONMENT_MISMATCH' THEN RAISE;END IF;END;
+ job:=licensing.claim_billing_event('production','evt_isolated');IF job IS NULL THEN RAISE EXCEPTION 'CLAIM_FAILED';END IF;
+ PERFORM licensing.finish_billing_event('production','evt_isolated',(job->>'lease')::uuid,'processed','ISOLATED_TEST');
+ IF (SELECT status FROM licensing_private.asaas_inbox WHERE event_id='evt_isolated')<>'processed' THEN RAISE EXCEPTION 'FINISH_FAILED';END IF;
+END $$;ROLLBACK;`);
+const after=inventory();for(const table of before.data)assert.deepEqual(after.data.find(t=>t.name===table.name),table,'EXISTING_DATA_CHANGED_'+table.name);
+Object.assign(state,{rehearsed:true,rehearsalDatabase:database,existingDataPreserved:true,isolatedServicePermissionsVerified:true});await writeFile('checks.local/licensing-local/latest-asaas-reconciliation.local.json',JSON.stringify(state,null,2));console.log('PASS: isolated install; receipts enabled separately from sales; client denied; environment isolation; duplicate delivery; claim/finish; existing data preserved.');
