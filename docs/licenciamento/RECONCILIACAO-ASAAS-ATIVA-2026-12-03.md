@@ -1,5 +1,7 @@
 # Recebimento e reconciliação Asaas ativos — 03/12/2026
 
+Situação posterior: os preços foram preenchidos pelo titular e a contratação foi liberada em endereço separado, conforme [Contratação comercial web](CONTRATACAO-COMERCIAL-WEB-2026-12-03.md). Este documento registra a etapa anterior, em que vendas permaneciam bloqueadas.
+
 O webhook de produção foi ativado depois da publicação e verificação do receptor e do processador no projeto `qnhykflwwihdpahvktmb`. Essa etapa habilita o recebimento e a consulta de fatos financeiros; não libera contratação nem criação de cobranças.
 
 ## Controles e publicação

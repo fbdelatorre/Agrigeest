@@ -1,15 +1,16 @@
 import {holdHostedLicensing,inactiveHostedHandler,licensingServerValue} from '../_shared/hostedGate.mjs';
 import {createAsaasClient} from '../_shared/asaas.mjs';
 import {createCheckoutHandler} from '../_shared/checkout.mjs';
+import {billingAllowedOrigins} from '../_shared/billingPortal.mjs';
 
 async function start(){
  const serverValue=(name:string)=>licensingServerValue(key=>Deno.env.get(key),name);
- if(holdHostedLicensing(name=>Deno.env.get(name))){Deno.serve(inactiveHostedHandler);return;}
+ if(holdHostedLicensing(name=>Deno.env.get(name),'checkout')){Deno.serve(inactiveHostedHandler);return;}
 const url=Deno.env.get('SUPABASE_URL')??'';
 const service=Deno.env.get('SUPABASE_SECRET_KEY')??Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const publicKey=Deno.env.get('SUPABASE_ANON_KEY')??'';
 const environment=serverValue('ASAAS_ENV')??'sandbox';
-const enableProduction=serverValue('ASAAS_ENABLE_PRODUCTION')==='true';
+const enableProduction=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||serverValue('ASAAS_CONTRACTING_ENABLED')==='true';
 const endpoint=new URL(url);
 if(!['kong','127.0.0.1','localhost','qnhykflwwihdpahvktmb.supabase.co'].includes(endpoint.hostname))throw Error('Invalid database target');
 if(endpoint.hostname==='qnhykflwwihdpahvktmb.supabase.co'&&endpoint.protocol!=='https:')throw Error('HTTPS required');
@@ -22,7 +23,7 @@ async function call(name:string,args:Record<string,unknown>,bearer?:string){
 }
 let provider;
 try{provider=createAsaasClient({environment,enableProduction,apiKey:serverValue('ASAAS_API_KEY')??'',callbackBaseUrl:serverValue('ASAAS_CALLBACK_URL')||undefined,onDiagnostic:(info:unknown)=>console.warn('Asaas checkout diagnostic',JSON.stringify(info))});}catch{Deno.serve(()=>Response.json({error:'CHECKOUT_NOT_CONFIGURED'},{status:503}));}
-if(provider)Deno.serve(createCheckoutHandler({environment,enableProduction,provider,
+if(provider)Deno.serve(createCheckoutHandler({environment,enableProduction,provider,allowedOrigins:billingAllowedOrigins(serverValue('ASAAS_CALLBACK_URL')||undefined),
  onFailure:(info:unknown)=>console.warn('Checkout failure',JSON.stringify(info)),
  authenticate:async(request:Request)=>{
   const bearer=request.headers.get('authorization');if(!bearer?.startsWith('Bearer '))return null;

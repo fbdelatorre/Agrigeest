@@ -3,7 +3,7 @@ export function createOwnerPaymentCheck({environment='sandbox',enableProduction=
  const origins=allowedOrigins??['http://127.0.0.1:4180','http://127.0.0.1:5173','https://agrigeest.netlify.app','tauri://localhost','http://tauri.localhost','https://tauri.localhost'];
  return async request=>{
   const origin=request.headers.get('origin');const headers={'Cache-Control':'no-store','Content-Type':'application/json','Vary':'Origin'};
-  if(origin&&origins.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-agrigest-expected-environment';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
+  if(origin&&origins.includes(origin)){headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type,x-client-info,x-agrigest-expected-environment,x-application-name,x-supabase-api-version,x-agrigest-institution-id';headers['Access-Control-Allow-Methods']='POST,OPTIONS';}
   const reply=(status,body)=>Response.json(body,{status,headers});if(origin&&!origins.includes(origin))return reply(403,{error:'ORIGIN_NOT_ALLOWED'});if(request.method==='OPTIONS')return new Response(null,{status:204,headers});if(request.method!=='POST')return reply(405,{error:'METHOD_NOT_ALLOWED'});
   if(request.headers.get('x-agrigest-expected-environment')&&request.headers.get('x-agrigest-expected-environment')!==environment)return reply(409,{error:'ENVIRONMENT_MISMATCH'});
   try{

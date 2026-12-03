@@ -12,7 +12,7 @@ if(!['kong','127.0.0.1','localhost','qnhykflwwihdpahvktmb.supabase.co'].includes
 const key=Deno.env.get('SUPABASE_SECRET_KEY')??Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const publicKey=Deno.env.get('SUPABASE_ANON_KEY')??'';
 const environment=serverValue('ASAAS_ENV')??'sandbox';const enableProduction=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||serverValue('ASAAS_RECONCILIATION_ENABLED')==='true';
-const fullBilling=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||environment==='sandbox';
+const fullBilling=serverValue('ASAAS_ENABLE_PRODUCTION')==='true'||serverValue('ASAAS_CONTRACTING_ENABLED')==='true'||environment==='sandbox';
 const workerToken=serverValue('ASAAS_RECONCILE_TOKEN')??'';
 async function rpc(name:string,args:Record<string,unknown>,bearer?:string){
  const headers:Record<string,string>={apikey:bearer?publicKey:key,'Content-Type':'application/json','Content-Profile':'licensing'};
