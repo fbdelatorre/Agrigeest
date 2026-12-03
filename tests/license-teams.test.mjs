@@ -42,5 +42,8 @@ test('real-identity team contracts isolate invitations, roles, farm delegations 
   const preview=await db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE anon');return (await tx.query('SELECT licensing.invitation_preview($1,$2) r',[newInvite.id,secret])).rows[0].r;});assert.equal(preview.email,'new-account@example.test');assert.equal(preview.role,'field_monitor');
   await assert.rejects(db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE anon');await tx.query('SELECT licensing.invitation_preview($1,$2)',[newInvite.id,token()]);}),/INVITATION_UNAVAILABLE/);
   const raw=(await db.query('SELECT token_hash FROM licensing_private.team_invitations WHERE id=$1',[newInvite.id])).rows[0].token_hash;assert.notEqual(String(raw),secret);
+  const rehire=await invite(ana,fresh,monitor,'field_monitor'),rehired=await accept(monitor,rehire);
+  const failedReduction=await call(ana,'workspace_remove_member',[fresh,rehired,true,req()]);assert.equal(failedReduction.removed,true);assert.equal(failedReduction.billing_requested,false);assert.equal(failedReduction.billing_error,true);
+  assert.equal((await db.query('SELECT count(*)::integer n FROM auth.users WHERE id=$1',[monitor.id])).rows[0].n,1);assert.equal(await can(monitor,fresh,'monitoring',true),false);
  }finally{await db.close();}
 });

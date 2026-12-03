@@ -1,0 +1,6 @@
+import {useState} from 'react';import Select from '../../components/ui/Select';
+export default function MemberRemovalAction({email,hasExtra,busy,onRemove}:{email:string;hasExtra:boolean;busy:boolean;onRemove:(cancelExtra:boolean)=>void}){
+ const [quota,setQuota]=useState('keep');const cancelExtra=hasExtra&&quota==='cancel';
+ return <div className="space-y-3">{hasExtra&&<><Select label="Cota adicional após o desligamento" value={quota} onChange={e=>setQuota(e.target.value)} disabled={busy} options={[{value:'keep',label:'Manter a cota adicional'},{value:'cancel',label:'Solicitar cancelamento de uma cota adicional'}]}/><p className="text-sm text-gray-600">O servidor confere se a cota ficará disponível. A redução do pagamento só está concluída após a confirmação do Asaas.</p></>}
+ <button className="rounded-lg border border-red-200 px-4 py-2 text-red-700" disabled={busy} onClick={()=>{if(window.confirm('Desligar '+email+' desta empresa? A conta, a autoria e os lançamentos serão preservados. '+(cancelExtra?'Será solicitado o cancelamento de uma cota adicional, sujeito às vagas e à confirmação da cobrança.':'A cota contratada será mantida.')))onRemove(cancelExtra);}}>Desligar funcionário</button></div>;
+}
