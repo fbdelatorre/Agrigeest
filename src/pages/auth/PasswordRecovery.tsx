@@ -4,6 +4,7 @@ import {supabase} from '../../lib/supabase';
 import {recoverySnapshot, subscribeRecovery, setPasswordRecovery} from '../../lib/passwordRecovery';
 import {validRegistrationPassword, registrationPasswordHint} from '../../features/licensing/accountAccess';
 import {passwordRecoveryFeedback} from '../../lib/passwordRecoveryFeedback.mjs';
+import {licensingRuntime} from '../../features/licensing/clientRuntime';
 
 const cooldownKey='agrigest:password-recovery-next';
 function savedCooldown(){try{const value=Number(sessionStorage.getItem(cooldownKey));return Number.isFinite(value)&&value>Date.now()&&value<=Date.now()+3600000?value:0;}catch{return 0;}}
@@ -30,7 +31,7 @@ export default function PasswordRecovery() {
     setPassword('');setConfirmation('');setSaved(true);setMessage('Senha atualizada com sucesso.');
    }else{
     // Native apps send the email link to the web app, where URL tokens can be handled.
-    const base=import.meta.env.MODE==='native'?'https://agrigeest.netlify.app':window.location.origin;
+    const base=import.meta.env.MODE==='native'?licensingRuntime.accountPortal:window.location.origin;
     const {error}=await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:base+'/recuperar-senha'});if(error)throw error;
     wait(60);
     setMessage('Se este email tiver uma conta, você receberá um link para criar uma nova senha. Confira também a pasta de spam.');

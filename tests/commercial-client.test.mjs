@@ -5,6 +5,7 @@ test('build refuses privileged credentials and signing secrets before bundling a
  const jwt='eyJtest.'+Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url')+'.fake';assert.throws(()=>validateClientBuildEnvironment({VITE_SUPABASE_ANON_KEY:jwt}));validateClientBuildEnvironment({...commercial,VITE_SUPABASE_ANON_KEY:'sb_publishable_fictitious'});
 });
 test('commercial runtime requires a fixed project and explicit environment without enabling legacy clients',()=>{
+ const portal='https://'+'b'.repeat(24)+'--agrigeest.netlify.app';assert.equal(licensingClientConfiguration({...commercial,VITE_LICENSING_ACCOUNT_PORTAL:portal}).inviteRedirect,portal+'/convite');assert.throws(()=>licensingClientConfiguration({...commercial,VITE_LICENSING_ACCOUNT_PORTAL:'https://attacker.test'}),/Portal de conta inválido/);
  assert.equal(licensingClientConfiguration({}).enabled,false);assert.equal(licensingClientConfiguration({VITE_OPERATIONAL_PILOT:'true'}).api,'http://127.0.0.1:48721');const c=licensingClientConfiguration(commercial);assert.equal(c.audience,'agrigest-offline-v1:'+project);assert.equal(c.billingEnabled,false);
  for(const patch of [{VITE_OPERATIONAL_PILOT:'true'},{VITE_SUPABASE_URL:'https://foreign.test'},{VITE_LICENSING_ENVIRONMENT:''},{VITE_LICENSING_OFFLINE_PUBLIC_KEY:JSON.stringify({kid:'a'.repeat(64),jwk:{kty:'EC',crv:'P-256',x:'x',y:'y',d:'private'}})}])assert.throws(()=>licensingClientConfiguration({...commercial,...patch}));
 });
