@@ -5,8 +5,8 @@ import {createResendInvitationSender,invitationPortal} from '../licensing-server
 import {createTeamInviteHandler} from '../licensing-server-local/supabase/functions/_shared/teamInvites.mjs';
 test('Android and exact operational web portal can request invitations without allowing arbitrary preview origins',async()=>{
  const portal='https://'+'b'.repeat(24)+'--agrigeest.netlify.app/convite',caller='https://'+'c'.repeat(24)+'--agrigeest.netlify.app/convite';
- const handler=createTeamInviteHandler({commercial:true,localOnly:false,portalUrl:portal,callerPortal:caller,secret:'test-only-'.repeat(5),authenticate:async()=>null});
- for(const origin of ['https://localhost','http://localhost','capacitor://localhost',new URL(caller).origin,new URL(portal).origin]){const response=await handler(new Request('https://edge.test',{method:'OPTIONS',headers:{Origin:origin}}));assert.equal(response.status,204);assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin);}
+ const extra='https://'+'e'.repeat(24)+'--agrigeest.netlify.app/convite',handler=createTeamInviteHandler({commercial:true,localOnly:false,portalUrl:portal,callerPortal:caller,additionalCallerPortal:extra,secret:'test-only-'.repeat(5),authenticate:async()=>null});
+ for(const origin of ['https://localhost','http://localhost','capacitor://localhost',new URL(caller).origin,new URL(portal).origin,new URL(extra).origin]){const response=await handler(new Request('https://edge.test',{method:'OPTIONS',headers:{Origin:origin}}));assert.equal(response.status,204);assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin);}
  assert.equal((await handler(new Request('https://edge.test',{method:'OPTIONS',headers:{Origin:'https://'+'d'.repeat(24)+'--agrigeest.netlify.app'}}))).status,403);
  assert.throws(()=>createTeamInviteHandler({commercial:true,localOnly:false,portalUrl:portal,callerPortal:'https://attacker.test/convite'}),/UNTRUSTED_INVITATION_CALLER/);
 });

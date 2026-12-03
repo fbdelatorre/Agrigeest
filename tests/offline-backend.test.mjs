@@ -24,6 +24,13 @@ test('hosted-compatible signature verifies only with pinned public key and expli
  await assert.rejects(verifyOfflineGrant(token,signer.publicConfig,{...expected,audience:'agrigest-offline-v1:'+'b'.repeat(20)}),/SCOPE_MISMATCH/);
  assert.equal(JSON.stringify(token).includes(secret),false);assert.equal(JSON.stringify(signer.publicConfig).includes('"d"'),false);
 });
+test('new web release retains the prior exact origin without accepting arbitrary previews',async()=>{
+ const first='https://'+'b'.repeat(24)+'--agrigeest.netlify.app',second='https://'+'c'.repeat(24)+'--agrigeest.netlify.app',values={SUPABASE_URL:`https://${project}.supabase.co`,SUPABASE_ANON_KEY:'public-test',AGRIGEST_PROJECT_REF:project,AGRIGEST_OFFLINE_ENABLED:'true',AGRIGEST_OFFLINE_AUDIENCE:audience,AGRIGEST_OFFLINE_SIGNING_PRIVATE_JWK:JSON.stringify(privateJwk),AGRIGEST_OFFLINE_SIGNING_KID:signer.publicConfig.kid,AGRIGEST_OFFLINE_PORTAL:first,AGRIGEST_OFFLINE_ADDITIONAL_PORTAL:second};
+ const h=await createHostedOfflineHandler(k=>values[k],()=>{throw Error('Preflight must not call backend');});
+ for(const origin of [first,second,'https://localhost','tauri://localhost']){const r=await h(new Request('https://edge.test',{method:'OPTIONS',headers:{origin}}));assert.equal(r.status,204);assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);}
+ assert.equal((await h(new Request('https://edge.test',{method:'OPTIONS',headers:{origin:'https://'+'d'.repeat(24)+'--agrigeest.netlify.app'}}))).status,403);
+ const invalid=await createHostedOfflineHandler(k=>({...values,AGRIGEST_OFFLINE_ADDITIONAL_PORTAL:'https://attacker.test'})[k]);assert.equal((await invalid(request())).status,503);
+});
 test('server rejects incorrect tenant, identity, proof, overlong lease and excessive permissions before signing',async()=>{
  for(const change of [{sub:id(8)},{institution_id:id(8)},{source_license:id(8)},{installation:id(8)},{session_id:id(8)},{proof_hash:'bad'},{aud:'agrigest-local-pilot-offline'},{expires_at:issued+7*86400+1},{expires_at:issued-1},{issued_at:issued+600}]){
   let signed=false;const response=await handler({signer:{sign:async()=>{signed=true;}},authorize:async()=>({...payload(),...change})})(request());assert.equal(response.status,503);assert.equal(signed,false);

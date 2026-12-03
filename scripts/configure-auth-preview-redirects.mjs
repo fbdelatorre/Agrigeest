@@ -3,11 +3,11 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-assert.ok(['--add-exact-preview-urls','--add-team-portal-urls'].includes(process.argv[2]));const team=process.argv[2]==='--add-team-portal-urls';
-const pointer=team?'checks.local/licensing-local/latest-team-portal.local.json':'checks.local/licensing-local/latest-auth-web.local.json',state=JSON.parse(await readFile(pointer,'utf8'));
+assert.ok(['--add-exact-preview-urls','--add-team-portal-urls','--add-licensed-web-urls'].includes(process.argv[2]));const team=process.argv[2]==='--add-team-portal-urls',web=process.argv[2]==='--add-licensed-web-urls';
+const pointer=web?'checks.local/licensing-local/latest-licensed-web.local.json':team?'checks.local/licensing-local/latest-team-portal.local.json':'checks.local/licensing-local/latest-auth-web.local.json',state=JSON.parse(await readFile(pointer,'utf8'));
 assert.ok(state.published&&state.productionUnchanged);assert.match(state.project,/^[a-z]{20}$/);
 const url=new URL(state.url);assert.equal(url.protocol,'https:');assert.match(url.hostname,/^[a-f0-9]{24}--agrigeest\.netlify\.app$/);
-const required=[url.origin+'/login',url.origin+'/recuperar-senha',...((team||state.invitationTestOrganizationId)?[url.origin+'/convite']:[])];assert.deepEqual(state.redirectsRequired,required);
+const required=[url.origin+'/login',url.origin+'/recuperar-senha',...((web||team||state.invitationTestOrganizationId)?[url.origin+'/convite']:[])];assert.deepEqual(state.redirectsRequired,required);
 const cli=resolve('node_modules/@supabase/cli-windows-x64/bin/supabase.exe'),readWork=join(state.folder,'remote-config-read'),work=join(state.folder,'auth-redirects');
 await mkdir(join(readWork,'supabase'),{recursive:true});await mkdir(join(work,'supabase'),{recursive:true});
 async function command(name,workdir,args,label){
