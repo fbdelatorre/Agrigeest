@@ -1,8 +1,10 @@
 import {isTrustedInvitationPortal} from './invitationPortal.mjs';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
-export function createTeamInviteHandler({authenticate,create,markDelivery,send,secret,localOnly,commercial=false,portalUrl='http://127.0.0.1:4180/'}){
+export function createTeamInviteHandler({authenticate,create,markDelivery,send,secret,localOnly,commercial=false,callerPortal,portalUrl='http://127.0.0.1:4180/'}){
  if(!(commercial&&!localOnly ? isTrustedInvitationPortal(portalUrl) : ['http://127.0.0.1:4180/','http://127.0.0.1:48780/convite'].includes(portalUrl)))throw Error('UNTRUSTED_INVITATION_PORTAL');
- const origins=['tauri://localhost','http://tauri.localhost','https://tauri.localhost'];
+ if(callerPortal!==undefined&&(!commercial||!isTrustedInvitationPortal(callerPortal)))throw Error('UNTRUSTED_INVITATION_CALLER');
+ const origins=['tauri://localhost','http://tauri.localhost','https://tauri.localhost','https://localhost','http://localhost','capacitor://localhost'];
+ if(callerPortal)origins.push(new URL(callerPortal).origin);
  if(localOnly)origins.push('http://127.0.0.1:4180','http://127.0.0.1:5173');
  origins.push(new URL(portalUrl).origin);
  if(portalUrl==='http://127.0.0.1:48780/convite')origins.push('http://127.0.0.1:48781');
