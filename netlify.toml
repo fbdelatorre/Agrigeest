@@ -5,6 +5,14 @@ publish = "dist"
 [build.environment]
 NODE_VERSION = "22"
 
+[context.production]
+command = "node scripts/build-production-web.mjs"
+
+[[headers]]
+for = "/index.html"
+[headers.values]
+Cache-Control = "no-cache, no-store, must-revalidate"
+
 [[headers]]
 for = "/sw.js"
 [headers.values]

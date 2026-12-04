@@ -3,11 +3,11 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-assert.ok(['--add-exact-preview-urls','--add-team-portal-urls','--add-licensed-web-urls'].includes(process.argv[2]));const team=process.argv[2]==='--add-team-portal-urls',web=process.argv[2]==='--add-licensed-web-urls';
-const pointer=web?'checks.local/licensing-local/latest-licensed-web.local.json':team?'checks.local/licensing-local/latest-team-portal.local.json':'checks.local/licensing-local/latest-auth-web.local.json',state=JSON.parse(await readFile(pointer,'utf8'));
-assert.ok(state.published&&state.productionUnchanged);assert.match(state.project,/^[a-z]{20}$/);
-const url=new URL(state.url);assert.equal(url.protocol,'https:');assert.match(url.hostname,/^[a-f0-9]{24}--agrigeest\.netlify\.app$/);
-const required=[url.origin+'/login',url.origin+'/recuperar-senha',...((web||team||state.invitationTestOrganizationId)?[url.origin+'/convite']:[])];assert.deepEqual(state.redirectsRequired,required);
+assert.ok(['--add-exact-preview-urls','--add-team-portal-urls','--add-licensed-web-urls','--add-main-urls'].includes(process.argv[2]));const main=process.argv[2]==='--add-main-urls',team=process.argv[2]==='--add-team-portal-urls',web=process.argv[2]==='--add-licensed-web-urls';
+const pointer=main?'checks.local/licensing-local/main-rollout.local.json':web?'checks.local/licensing-local/latest-licensed-web.local.json':team?'checks.local/licensing-local/latest-team-portal.local.json':'checks.local/licensing-local/latest-auth-web.local.json',state=JSON.parse(await readFile(pointer,'utf8'));
+assert.ok(main?state.prepared:state.published&&state.productionUnchanged);assert.match(state.project,/^[a-z]{20}$/);
+const url=new URL(main?state.origin:state.url);assert.equal(url.protocol,'https:');if(main)assert.equal(url.origin,'https://agrigeest.netlify.app');else assert.match(url.hostname,/^[a-f0-9]{24}--agrigeest\.netlify\.app$/);
+const required=[url.origin+'/login',url.origin+'/recuperar-senha',...((main||web||team||state.invitationTestOrganizationId)?[url.origin+'/convite']:[])];if(!main)assert.deepEqual(state.redirectsRequired,required);
 const cli=resolve('node_modules/@supabase/cli-windows-x64/bin/supabase.exe'),readWork=join(state.folder,'remote-config-read'),work=join(state.folder,'auth-redirects');
 await mkdir(join(readWork,'supabase'),{recursive:true});await mkdir(join(work,'supabase'),{recursive:true});
 async function command(name,workdir,args,label){
@@ -26,4 +26,4 @@ const after=await command('diff',work,[],'auth-redirects-after');assert.equal(af
 for(const original of before.changes.filter(c=>!c.declared)){const current=after.changes.find(c=>JSON.stringify(c.path)===JSON.stringify(original.path));assert.ok(current);assert.deepEqual(current.remote,original.remote,'Outro parâmetro remoto mudou.');}
 state.authRedirectsConfigured=true;state.otherManagedConfigPreserved=true;
 await writeFile(pointer,JSON.stringify(state,null,2));await writeFile(join(state.folder,'auth-redirects-result.json'),JSON.stringify({passed:true,onlyRedirectsChanged:true,previousRedirectsPreserved:true,otherManagedConfigPreserved:true}));
-console.log('PASS: retornos exatos do novo preview autorizados, preservando os links anteriores e os demais parâmetros de Auth.');
+console.log('PASS: retornos exatos autorizados, preservando os links anteriores e os demais parâmetros de Auth.');

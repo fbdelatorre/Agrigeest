@@ -1,3 +1,5 @@
+import {Users,Smartphone,ShieldCheck,Mail,RefreshCw,ArrowUpRight,Building2,Info} from 'lucide-react';
+import {LicenseMetric,LicenseSectionHeading,jumpToLicenseSection} from '../features/licensing/LicenseUi';
 import {useCallback,useEffect,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabase,operationalPilot} from '../lib/supabase';
@@ -29,30 +31,28 @@ export default function MembersLicense(){
  useEffect(()=>{void refresh();},[refresh]);
  if(!access||!profile)return null;
  const deviceOrganization=deviceOrganizations.find(o=>o.license_id===deviceLicense);
- return <div className="space-y-5" data-members-license>
-  <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6 space-y-3">
-   <h2 className="text-xl font-semibold">Licença da propriedade</h2><p className="font-medium break-words">{access.name}</p>
-   <p>Sua função: <strong>{roleName(access.role)}</strong></p>
-   <Link className="block underline" to="/pilot-plans">Plano e licenças — situação, vagas e cancelamento</Link>
-   {organization&&<p>{organization.active?'Licença ativa':'Licença inativa — histórico disponível para consulta'}</p>}
-   <p className="text-sm text-gray-600">Cada instalação autorizada ocupa uma vaga. Somente o proprietário pode autorizar aparelhos, convidar, alterar funções e desligar funcionários.</p>
-   <button className="rounded-lg border px-4 py-2" disabled={loading||controls?.busy} onClick={()=>void refresh()}>Atualizar permissões do aplicativo</button>
-   {error&&<p role="alert" className="text-red-700">{error}</p>}
+ const owner=access.role==='owner';
+ const pending=team?.invitations.filter(i=>i.state==='pending').length;
+ return <div className="license-page" data-members-license>
+  <section className="license-hero">
+   <div><p className="license-eyebrow">Equipe e acesso</p><h2>{access.name}</h2><p>{owner?'Cuide das pessoas e dos aparelhos que acessam sua fazenda.':'Confira sua função e solicite autorização para os aparelhos que você utiliza.'}</p><div className="mt-4 flex flex-wrap gap-2"><span className="license-badge"><ShieldCheck size={14} aria-hidden="true"/>{roleName(access.role)}</span>{organization&&<span className={'license-badge'+(organization.active?' is-active':'')}>{organization.active?'Licença ativa':'Somente consulta'}</span>}</div></div>
+   <div className="license-hero-actions"><Link className="license-button license-button-primary" to="/pilot-plans">Ver plano e licenças<ArrowUpRight size={16} aria-hidden="true"/></Link><button className="license-button" disabled={loading||controls?.busy} onClick={()=>void refresh()}><RefreshCw size={16} className={loading?'animate-spin':''} aria-hidden="true"/>Atualizar permissões do aplicativo</button></div>
   </section>
-  <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
-   <h2 className="text-xl font-semibold">Aparelhos</h2>
+  {error&&<p className="license-alert" role="alert">{error}</p>}
+  <div className="license-metrics"><LicenseMetric icon={ShieldCheck} label="Sua função" value={roleName(access.role)} hint={owner?'Você gerencia os acessos da equipe':'Permissões definidas pelo proprietário'}/><LicenseMetric icon={Users} label="Vagas da equipe" value={team?team.used+' / '+team.limit:'—'} hint={team?'Inclui proprietário e convites pendentes':'Informações disponíveis ao proprietário'}/><LicenseMetric icon={Mail} label="Convites pendentes" value={pending??'—'} hint={team?'Aguardando aceite dos convidados':'Gerenciados pelo proprietário'}/></div>
+  <nav className="license-jump-links" aria-label="Seções de membros e licença"><button onClick={()=>jumpToLicenseSection('license-team')}><Users size={16} aria-hidden="true"/>Equipe</button><button onClick={()=>jumpToLicenseSection('license-devices')}><Smartphone size={16} aria-hidden="true"/>Aparelhos</button>{owner&&<button onClick={()=>jumpToLicenseSection('license-consultants')}><Building2 size={16} aria-hidden="true"/>Consultorias</button>}</nav>
+  <section className="license-panel" id="license-team">
+   <LicenseSectionHeading icon={Users} title="Membros da equipe" description="Convites, funções e acessos das pessoas da fazenda." action={<Link className="license-link" to="/consultancy-team">Equipe da consultoria<ArrowUpRight size={14} aria-hidden="true"/></Link>}/>
+   {team&&organization?<OperationalTeam org={organization.id} active={organization.active} team={team} ownerEmail={profile.email} refresh={refresh}/>:<div className="license-empty"><Users size={28} aria-hidden="true"/><p>{owner?'Consultando a equipe…':'A gestão da equipe fica com o proprietário. Sua função atual é '+roleName(access.role)+'.'}</p></div>}
+   <div className="license-note"><ShieldCheck size={17} aria-hidden="true"/><p>{operationalPilot?'Convites e alterações utilizam esta cópia local de testes.':'Os acessos pertencem a esta fazenda e são conferidos pelo servidor.'} Somente o proprietário pode convidar, alterar funções e desligar funcionários.</p></div>
+  </section>
+  <section className="license-panel" id="license-devices">
+   <LicenseSectionHeading icon={Smartphone} title="Aparelhos" description="Identifique cada instalação e acompanhe quem está utilizando a licença."/>
    {deviceOrganizations.length>1&&<Select label="Licença dos aparelhos" options={deviceOrganizations.map(o=>({value:o.license_id,label:o.name}))} value={deviceLicense} onChange={e=>setDeviceLicense(e.target.value)}/>}
-   {deviceOrganization&&<p className="my-3">Licença de {deviceOrganization.kind==='consultancy'?'consultoria':'fazenda'}: <strong>{deviceOrganization.name}</strong>. {deviceOrganization.owner?'Você é o titular desta licença e pode autorizar os aparelhos dela.':'O titular desta licença precisa aprovar sua solicitação.'}</p>}
-   <div className="owner-plans !p-0 !max-w-none [&_label]:flex-wrap [&_input]:!min-w-0 [&_input]:w-full break-words">
-   {deviceOrganization?<OwnerDevices key={deviceLicense} client={supabase as unknown as SupabaseClient} connectionId={import.meta.env.VITE_SUPABASE_URL} userId={profile.id} licenseId={deviceLicense} member={!deviceOrganization.owner} operational onChange={refresh}/>:<p>Consultando a licença dos aparelhos…</p>}
-   </div><p className="text-sm text-gray-600">Funcionários solicitam a autorização; somente o proprietário pode aprovar. Após a aprovação, atualize as permissões acima para liberar as ações permitidas à sua função.</p>
+   {deviceOrganization&&<p className="license-muted mb-4">{deviceOrganization.kind==='consultancy'?'Consultoria':'Fazenda'}: <strong>{deviceOrganization.name}</strong> · {deviceOrganization.owner?'Você pode autorizar os aparelhos desta licença.':'O proprietário precisa aprovar sua solicitação.'}</p>}
+   <div className="owner-plans !p-0 !max-w-none [&_label]:flex-wrap [&_input]:!min-w-0 [&_input]:w-full break-words">{deviceOrganization?<OwnerDevices key={deviceLicense} client={supabase as unknown as SupabaseClient} connectionId={import.meta.env.VITE_SUPABASE_URL} userId={profile.id} licenseId={deviceLicense} member={!deviceOrganization.owner} operational expanded onChange={refresh}/>:<p className="license-muted">Consultando a licença dos aparelhos…</p>}</div>
+   <div className="license-note"><Info size={17} aria-hidden="true"/><p>Cada aplicativo instalado ou navegador ocupa uma vaga. Depois da aprovação do proprietário, atualize as permissões para liberar as ações da sua função.</p></div>
   </section>
-  <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6 space-y-3">
-   <h2 className="text-xl font-semibold">Membros da equipe</h2>
-   <Link className="block underline" to="/consultancy-team">Equipe da consultoria e fazendas dos funcionários</Link>
-   {team&&organization?<OperationalTeam org={organization.id} active={organization.active} team={team} ownerEmail={profile.email} refresh={refresh}/>:<p>{access.role==='owner'?'Carregando equipe…':'Sua função: '+roleName(access.role)+'. A gestão da equipe fica com o proprietário.'}</p>}
-   <p className="text-sm text-gray-600">{operationalPilot?'Convites e alterações da equipe utilizam somente esta cópia local.':'As alterações da equipe pertencem a esta fazenda e ficam registradas no servidor.'} Contratação de adicionais depende da liberação comercial da cobrança.</p>
-  </section>
-  {team&&organization&&access.role==='owner'&&<section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6 space-y-3"><h2 className="text-xl font-semibold">Consultorias da fazenda</h2><OperationalConsultants org={organization.id} active={organization.active} grants={team.consultants} refresh={refresh}/></section>}
+  {team&&organization&&owner&&<section className="license-panel" id="license-consultants"><LicenseSectionHeading icon={Building2} title="Consultorias da fazenda" description="Compartilhe o acesso somente com as consultorias que você convidar."/><OperationalConsultants org={organization.id} active={organization.active} grants={team.consultants} refresh={refresh}/></section>}
  </div>;
 }
