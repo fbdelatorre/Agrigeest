@@ -19,14 +19,11 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product, onDelete }) => {
   const { language } = useLanguage();
-  const { getLotsByProductId, profile } = useAppContext();
+  const { getLotsByProductId, profile, stockControl } = useAppContext();
   const { isOnline } = useNetworkStatus();
   const [stockAction, setStockAction] = useState<'stock-in' | 'adjust' | null>(null);
 
   const lots = getLotsByProductId(product.id);
-  const trackedStock = lots.reduce((sum, lot) => sum + lot.quantity, 0);
-  const untrackedStock = product.quantityInStock - trackedStock;
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
@@ -37,7 +34,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onDelete }) => {
   };
 
   const getLowStockBadge = () => {
-    if (product.quantityInStock <= product.minStockLevel) {
+    if (stockControl && product.quantityInStock <= product.minStockLevel) {
       return (
         <Badge variant="danger" className="flex items-center gap-1">
           <AlertTriangle size={12} />
@@ -142,7 +139,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onDelete }) => {
             <Package size={16} className="mr-2" />
             <span>
               {formatQuantity(product.quantityInStock, language)} {product.unit} {language === 'pt' ? 'em estoque' : 'in stock'}
-              {product.minStockLevel > 0 && ` (${language === 'pt' ? 'Mín' : 'Min'}: ${formatQuantity(product.minStockLevel, language)})`}
+              {stockControl && product.minStockLevel > 0 && ` (${language === 'pt' ? 'Mín' : 'Min'}: ${formatQuantity(product.minStockLevel, language)})`}
             </span>
           </div>
 
@@ -157,25 +154,20 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onDelete }) => {
             </div>
           )}
 
-          {(lots.length > 0 || Math.abs(untrackedStock) >= 0.005) && (
+          {lots.length > 0 && (
             <div className="mt-2 pt-2 border-t border-gray-200">
               <div className="flex items-center text-sm font-medium text-gray-700 mb-2">
                 <Layers size={14} className="mr-1" />
                 {language === 'pt' ? 'Lotes' : 'Lots'} ({lots.length})
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-500 italic">{language === 'pt' ? 'Sem lote' : 'No lot'}</span>
-                  <span className={untrackedStock < 0 ? 'text-danger-600 font-medium' : 'text-gray-600'}>{formatQuantity(untrackedStock, language)} {product.unit}</span>
-                  <span />
-                </div>
                 {lots.slice(0, 3).map(lot => {
                   const expired = isExpired(lot.expirationDate);
                   const expiringSoon = isExpiringSoon(lot.expirationDate);
                   return (
                     <div key={lot.id} className="flex items-center justify-between text-xs">
                       <span className="text-gray-600 font-medium">{lot.lotNumber}</span>
-                      <span className="text-gray-600">{formatQuantity(lot.quantity, language)} {product.unit}</span>
+
                       <span className={`flex items-center gap-1 ${expired ? 'text-danger-600' : expiringSoon ? 'text-orange-600' : 'text-gray-500'}`}>
                         {lot.expirationDate ? (
                           <>
@@ -193,13 +185,6 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onDelete }) => {
                   </div>
                 )}
               </div>
-            </div>
-          )}
-
-          {lots.length === 0 && (
-            <div className="text-sm text-amber-600 flex items-center gap-1 mt-2">
-              <AlertTriangle size={14} />
-              {language === 'pt' ? 'Nenhum lote cadastrado' : 'No lots registered'}
             </div>
           )}
 
@@ -236,7 +221,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onDelete }) => {
         </div>
         <Link to={`/inventory/${product.id}/edit`} className="w-full mt-2">
           <Button variant="ghost" size="sm" className="w-full">
-            {language === 'pt' ? 'Gerenciar Lotes' : 'Manage Lots'}
+            {language === 'pt' ? 'Gerenciar validades' : 'Manage expiry dates'}
           </Button>
         </Link>
       </Card.Footer>

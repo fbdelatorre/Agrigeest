@@ -10,7 +10,7 @@ import { formatQuantity } from '../utils/quantityFormat';
 import { calculateUsageCost, getEffectiveArea, areaInHectares } from '../utils/costCalculation';
 
 const Statistics = () => {
-  const { areas, operations, products, activeSeason } = useAppContext();
+  const { areas, operations, products, activeSeason, stockControl } = useAppContext();
   const { language } = useLanguage();
   const [dateFilter, setDateFilter] = useState('all'); // 'all', 'week', 'month', 'season'
   
@@ -49,7 +49,7 @@ const Statistics = () => {
     areasWithoutOperations: areas.filter(area => 
       !operations.some(op => op.areaId === area.id)
     ).length,
-    lowStockProducts: products.filter(p => p.quantityInStock <= p.minStockLevel).length,
+    lowStockProducts: !stockControl?0:products.filter(p => p.quantityInStock <= p.minStockLevel).length,
   };
   
   // Calculate operations by type

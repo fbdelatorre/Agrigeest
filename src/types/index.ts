@@ -52,6 +52,7 @@ export interface Product {
   crop?: string;
   unit: string; // kg, L, bags, etc.
   quantityInStock: number;
+  archivedAt?: Date;
   minStockLevel: number;
   price: number;
   supplier?: string;

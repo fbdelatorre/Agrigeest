@@ -39,10 +39,12 @@ export function writeErrorMessage(error: unknown): string {
   if (/FARM_SCOPE_MISMATCH|RECEIPT_FARM_SCOPE_MISMATCH|FARM_ACCESS_REQUIRED/.test(message)) return 'Este lançamento pertence a outra fazenda ou seu acesso foi encerrado. Confira a conta e a fazenda antes de tentar novamente.';
   if (/LEGACY_STOCK_REVIEW_REQUIRED/.test(message)) return 'Esta operação antiga tem uma distribuição de estoque que precisa de conferência. Nenhum saldo foi alterado. Consulte a auditoria antes de editar ou cancelar.';
   if (/INSUFFICIENT_UNTRACKED/.test(message)) return 'Saldo sem lote insuficiente. Selecione os lotes que serão utilizados.';
-  if (/INSUFFICIENT_(PRODUCT|LOT)_STOCK/.test(message)) return 'Estoque insuficiente. Atualize os saldos e confira a distribuição entre lotes.';
+  if (/INSUFFICIENT_(PRODUCT|LOT)_STOCK/.test(message)) return 'Estoque insuficiente. Atualize a página e confira o saldo total do produto.';
   if (/RECOMMENDATION_ALREADY_EXECUTED|OPERATION_ALREADY_CANCELLED/.test(message)) return 'Este registro já foi realizado ou cancelado. Confira o histórico da operação vinculada.';
   if (/RECORD_HAS_DEPENDENCIES|foreign key|23503/.test(message)) return 'Este registro possui histórico vinculado. Remova ou corrija os vínculos antes de excluir; nenhum dado foi apagado.';
   if (/PRODUCT_HAS_STOCK/.test(message)) return 'Este produto ainda tem estoque. Confira o saldo e o histórico antes de excluir.';
+  if (/PRODUCT_NAME_EXISTS/.test(message)) return 'Já existe um produto com esse nome. Atualize o estoque e adicione a quantidade ao produto existente.';
+  if (/PRODUCT_ARCHIVED/.test(message)) return 'Este produto está arquivado. Adicione uma entrada de estoque para voltar a utilizá-lo.';
   if (/LOT_HAS_LEDGER_HISTORY/.test(message)) return 'Este lote possui movimentações e não pode ser apagado. Arquive-o quando o saldo estiver zerado.';
   if (/LOT_NOT_EMPTY/.test(message)) return 'O lote precisa estar zerado para ser arquivado. Confira os lançamentos antes de ajustar o saldo.';
   if (/LOT_ARCHIVED/.test(message)) return 'Este lote está arquivado. Atualize o estoque e escolha um lote ativo.';

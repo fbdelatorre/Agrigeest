@@ -17,7 +17,7 @@ import StatCard from '../components/ui/StatCard';
 import FarmMapPreview from '../components/dashboard/FarmMapPreview';
 
 const Dashboard = () => {
-  const { areas, operations, products, isOnline, activeSeason } = useAppContext();
+  const { areas, operations, products, isOnline, activeSeason, stockControl } = useAppContext();
   const { machinery } = useMachineryContext();
   const { language } = useLanguage();
   const isPt = language === 'pt';
@@ -25,8 +25,8 @@ const Dashboard = () => {
   // Calculations
   const totalArea = useMemo(() => areas.reduce((acc, a) => acc + areaInHectares(a.size, a.unit), 0), [areas]);
   const lowStockProducts = useMemo(
-    () => products.filter((p) => p.quantityInStock <= p.minStockLevel),
-    [products]
+    () => stockControl?products.filter((p) => p.quantityInStock <= p.minStockLevel):[],
+    [products,stockControl]
   );
   const recentOperations = useMemo(
     () => [...operations].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()).slice(0, 5),

@@ -2,6 +2,7 @@ import type { Product } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatQuantity } from '../../utils/quantityFormat';
 import Select from './Select';
+import {useAppContext} from '../../context/AppContext';
 
 interface ProductSearchInputProps {
   products: Product[];
@@ -15,6 +16,7 @@ interface ProductSearchInputProps {
 
 export default function ProductSearchInput({ products, value, onChange, label, placeholder, error, required }: ProductSearchInputProps) {
   const { language } = useLanguage();
+  const {stockControl}=useAppContext();
   const selected = products.find(product => product.id === value);
   const available = language === 'pt' ? 'Disponível' : 'Available';
   return (
@@ -38,7 +40,7 @@ export default function ProductSearchInput({ products, value, onChange, label, p
                 <strong className="block">{product.name}</strong>
                 <span className="text-xs text-gray-600">{[product.category, product.supplier].filter(Boolean).join(' · ')}</span>
               </div>
-              <span className={product.quantityInStock <= product.minStockLevel ? 'shrink-0 text-danger-600' : 'shrink-0 text-gray-700'}>
+              <span className={stockControl&&product.quantityInStock<=product.minStockLevel ? 'shrink-0 text-danger-600' : 'shrink-0 text-gray-700'}>
                 {formatQuantity(product.quantityInStock, language)} {product.unit}
               </span>
             </div>

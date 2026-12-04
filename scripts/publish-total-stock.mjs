@@ -1,0 +1,23 @@
+import {readFile,writeFile}from'node:fs/promises';import{join,resolve}from'node:path';import{spawnSync}from'node:child_process';import{createHash}from'node:crypto';import assert from'node:assert/strict';
+assert.equal(process.argv[2],'--publish-only');const pointer='checks.local/licensing-local/latest-total-stock.local.json',s=JSON.parse(await readFile(pointer,'utf8'));
+assert.ok(s.prepared&&s.rehearsed&&s.existingRecordsPreserved&&s.operationalGuardsPreserved&&!s.published);
+assert.equal(JSON.parse(await readFile('checks.local/licensing-local/total-stock-browser.local.json','utf8')).passed,true);
+const migration=await readFile('supabase/migrations/20261204120000_total_product_stock.sql','utf8'),body=migration.replace(/^BEGIN;\s*/,'').replace(/COMMIT;\s*$/,'');
+const tables=['products','product_lots','operations','inventory_movements','institution_ledger_config','seed_crops','seed_product_crops'];
+const snapshot=tables.map(t=>"SELECT '"+t+"' AS name,md5(coalesce(jsonb_agg(r ORDER BY r::text),'[]')::text) AS digest FROM(SELECT "+(t==='products'?"to_jsonb(t)-'archived_at'-'archive_when_empty'":"to_jsonb(t)")+" r FROM public."+t+" t)s").join(' UNION ALL ');
+const functions=['normalize_operation_stock','previous_operation_stock','apply_operation_stock','validate_business_values','correct_stock_entry','get_write_audit_report','save_atomic_operation'];
+const sql=`BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='60s';
+ LOCK TABLE public.products,public.product_lots,public.operations,public.inventory_movements IN ACCESS EXCLUSIVE MODE;
+ CREATE TEMP TABLE total_stock_before ON COMMIT DROP AS ${snapshot};
+ INSERT INTO public.write_schema_restore_points(label,definition) SELECT 'antes-estoque-total-2026-12-04',jsonb_build_object('functions',jsonb_agg(jsonb_build_object('sql',pg_get_functiondef(p.oid),'acl',p.proacl::text))) FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=ANY(ARRAY[${functions.map(n=>"'"+n+"'").join(',')}]);
+ ${body}
+ DO $verify$ BEGIN IF EXISTS(SELECT * FROM total_stock_before EXCEPT SELECT * FROM(${snapshot})after) THEN RAISE EXCEPTION 'EXISTING_RECORDS_CHANGED';END IF;END $verify$;
+ INSERT INTO supabase_migrations.schema_migrations(version,name,statements) VALUES('20261204120000','total_product_stock',ARRAY[$source$${migration}$source$]);
+ COMMIT;
+ SELECT jsonb_build_object('published',true,'preferencesRls',(SELECT relrowsecurity FROM pg_class WHERE oid='public.inventory_preferences'::regclass),'operationGuard',position('licensing.require_operational(''operations'',true)' IN pg_get_functiondef('public.save_atomic_operation(uuid,jsonb,boolean)'::regprocedure))>0) result;`;
+const file=join(s.folder,'publish.sql');await writeFile(file,sql);
+const r=spawnSync(resolve('node_modules/@supabase/cli-windows-x64/bin/supabase.exe'),['db','query','--remote='+s.project,'--file',file,'--yes','--output','json','--log-level','error'],{encoding:'utf8',windowsHide:true,timeout:120000,maxBuffer:4*1024*1024});
+await writeFile(join(s.folder,'publish.private.log'),r.stderr??'');await writeFile(join(s.folder,'publish.private.json'),r.stdout??'');assert.equal(r.status,0,'TOTAL_STOCK_DEPLOY_FAILED');
+const result=JSON.parse(r.stdout).rows[0].result;assert.ok(result.published&&result.preferencesRls&&result.operationGuard);
+Object.assign(s,{published:true,productionChanged:true,migrationSha256:createHash('sha256').update(migration).digest('hex'),balancesAndHistoryPreserved:true});await writeFile(pointer,JSON.stringify(s,null,2));
+console.log('PASS: estoque total publicado em transação única; saldos e histórico existentes idênticos; RLS e proteção operacional verificadas.');

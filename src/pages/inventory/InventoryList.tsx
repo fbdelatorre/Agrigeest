@@ -9,7 +9,7 @@ import { Plus, Filter, AlertTriangle } from 'lucide-react';
 import Select from '../../components/ui/Select';
 
 const InventoryList = () => {
-  const { products, deleteProduct, productLots: allProductLots, operations } = useAppContext();
+  const { products, deleteProduct, productLots: allProductLots, stockControl } = useAppContext();
   const { language } = useLanguage();
   const { isOnline } = useNetworkStatus();
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,7 +35,7 @@ const InventoryList = () => {
   // Products that have lots expiring within 60 days or already expired
   const productsExpiringSoon = useMemo(() => {
     return products.filter(product => {
-      const lots = allProductLots.filter(l => l.productId === product.id);
+      const lots = allProductLots.filter(l => l.productId === product.id && !l.archivedAt);
       return lots.some(lot => isExpiringSoon(lot.expirationDate) || isExpired(lot.expirationDate));
     });
   }, [products, allProductLots]);
@@ -81,53 +81,10 @@ const InventoryList = () => {
   });
 
   const handleDeleteProduct = async (id: string) => {
-    const productLotsForProduct = allProductLots.filter(l => l.productId === id);
-    const opsWithProduct = operations.filter(op =>
-      op.productsUsed && op.productsUsed.some(u => u.productId === id)
-    );
-
-    if (productLotsForProduct.length > 0 && opsWithProduct.length > 0) {
-      alert(language === 'pt'
-        ? `Este produto possui ${productLotsForProduct.length} lote(s) registrado(s) e foi utilizado em ${opsWithProduct.length} operação(ões). Não pode ser excluído porque faz parte do histórico de estoque e operacional.`
-        : `This product has ${productLotsForProduct.length} lot(s) registered and was used in ${opsWithProduct.length} operation(s). It cannot be deleted because it is part of the stock and operational history.`
-      );
-      return;
-    }
-
-    if (productLotsForProduct.length > 0) {
-      alert(language === 'pt'
-        ? `Este produto possui ${productLotsForProduct.length} lote(s) registrado(s) e não pode ser excluído porque faz parte do histórico de estoque.`
-        : `This product has ${productLotsForProduct.length} lot(s) registered and cannot be deleted because it is part of the stock history.`
-      );
-      return;
-    }
-
-    if (opsWithProduct.length > 0) {
-      alert(language === 'pt'
-        ? `Este produto foi utilizado em ${opsWithProduct.length} operação(ões) e não pode ser excluído porque faz parte do histórico operacional.`
-        : `This product was used in ${opsWithProduct.length} operation(s) and cannot be deleted because it is part of the operational history.`
-      );
-      return;
-    }
-
-    if (window.confirm(language === 'pt'
-      ? 'Tem certeza que deseja excluir este produto?'
-      : 'Are you sure you want to delete this product?'
-    )) {
-      try {
-        await deleteProduct(id);
-      } catch (error: unknown) {
-        const msg = error instanceof Error ? error.message : String(error);
-        if (msg.includes('23503') || msg.includes('restrict') || msg.includes('RESTRICT') || msg.includes('depende')) {
-          alert(language === 'pt'
-            ? 'Não é possível excluir este produto porque existem dados dependentes (lotes ou operações vinculadas).'
-            : 'Cannot delete this product because there are dependent data (lots or linked operations).'
-          );
-        } else {
-          alert(language === 'pt' ? 'Erro ao excluir produto.' : 'Error deleting product.');
-        }
-      }
-    }
+    const product=products.find(p=>p.id===id);if(!product)return;
+    const message=product.quantityInStock!==0?'O produto "'+product.name+'" ainda tem saldo em estoque, deseja realmente excluir?':'Excluir o produto "'+product.name+'" do estoque?';
+    if(!window.confirm(message+' O histórico das operações será preservado.'))return;
+    try{await deleteProduct(id);}catch(error){alert(error instanceof Error?error.message:'Não foi possível excluir o produto.');}
   };
 
   const handleClearFilters = () => {
@@ -136,13 +93,13 @@ const InventoryList = () => {
     setFilterStock('');
   };
 
-  const lowStockCount = products.filter(
+  const lowStockCount = !stockControl?0:products.filter(
     (product) => product.quantityInStock <= product.minStockLevel
   ).length;
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6 pt-4 lg:pt-0">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between sm:items-center mb-6 pt-4 lg:pt-0">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
             {language === 'pt' ? 'Estoque' : 'Inventory'}

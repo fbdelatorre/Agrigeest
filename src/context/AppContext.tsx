@@ -1,7 +1,9 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {totalInventoryWrite} from '../lib/totalInventory';
 import {profileCacheKey} from '../features/licensing/clientConfiguration';
 import {licensingRuntime} from '../features/licensing/clientRuntime';
 import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
-import { createProductWithCrop, loadSeedCatalog, toInventoryProduct, updateProductWithCrop, type ProductRow } from '../lib/seedCatalog';
+import { loadSeedCatalog, toInventoryProduct, updateProductWithCrop, type ProductRow } from '../lib/seedCatalog';
 import { isSeedCategory, plantingDetails, plantingsForSeason, snapshotPlantingSeeds } from '../utils/seasonPlanting';
 import { FieldSyncProvider } from './FieldSyncContext';
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo } from 'react';
@@ -68,6 +70,11 @@ interface AppContextType {
   getOperationsByAreaId: (areaId: string) => Operation[];
 
   products: Product[];
+  allProducts: Product[];
+  stockControl: boolean;
+  setStockControl: (enabled:boolean)=>Promise<void>;
+  saveExpiry: (productId:string,lotNumber:string,expirationDate:string,lot?:ProductLot)=>Promise<void>;
+  deleteExpiry: (lot:ProductLot)=>Promise<void>;
   addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>, pendingLots?: { lotNumber: string; quantity: number; expirationDate?: Date }[], untrackedQuantity?: number) => Promise<void>;
   updateProduct: (id: string, product: Partial<Product>, expectedUpdatedAt?: Date) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
@@ -201,6 +208,9 @@ const InstitutionData: React.FC<{
   const [operations, setOperations] = useOfflineStorage<Operation[]>('operations', []);
 
   const [products, setProducts] = useOfflineStorage<Product[]>('products', []);
+  const [stockControl,storeStockControl]=useOfflineStorage<boolean>('stockControl',true);
+  useEffect(()=>{let current=true;if(isOnline)void (supabase as unknown as SupabaseClient).from('inventory_preferences').select('control_stock').eq('institution_id',institutionId).maybeSingle().then(({data,error})=>{if(current&&!error)storeStockControl(data?.control_stock??true);});return()=>{current=false;};},[isOnline,institutionId]);
+  const setStockControl=async(enabled:boolean)=>{if(!isOnline)throw new Error(READ_ONLY_MSG);await totalInventoryWrite('preferences',{control_stock:enabled});storeStockControl(enabled);};
   const [seedCrops, setSeedCrops] = useOfflineStorage<string[]>('seedCrops', []);
 
   const [seasons, setSeasons] = useOfflineStorage<Season[]>('seasons', []);
@@ -637,44 +647,14 @@ const InstitutionData: React.FC<{
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const lotsJsonb = (pendingLots || []).map(l => ({
-        lot_number: l.lotNumber,
-        quantity: l.quantity,
-        expiration_date: l.expirationDate ? dateToDateString(l.expirationDate) : null,
-      }));
-
-      const payload = {
-        p_name: product.name,
-        p_category: product.category,
-        p_unit: product.unit,
-        p_min_stock_level: product.minStockLevel,
-        p_price: product.price,
-        p_supplier: product.supplier ?? null,
-        p_description: product.description ?? null,
-        p_untracked_quantity: untrackedQuantity ?? 0,
-        p_lots: lotsJsonb,
-      };
-      const crop = isSeedCategory(product.category) ? product.crop?.trim() : undefined;
-      const { data, error } = await createProductWithCrop(payload, crop);
-      if (error) throw error;
-      const newProduct = toInventoryProduct(data.product, crop);
-
-      setProducts(previous => [newProduct, ...previous]);
+      const crop=isSeedCategory(product.category)?product.crop?.trim():undefined;
+      const row=await totalInventoryWrite<ProductRow>('create',{name:product.name,category:product.category,unit:product.unit,price:product.price,
+       min_stock_level:product.minStockLevel,supplier:product.supplier,description:product.description,crop,quantity:untrackedQuantity??product.quantityInStock,
+       expirations:(pendingLots??[]).map(l=>({lot_number:l.lotNumber,expiration_date:l.expirationDate?dateToDateString(l.expirationDate):null}))});
+      const newProduct=toInventoryProduct(row,crop);setProducts(previous=>[newProduct,...previous]);
       if (crop) setSeedCrops(previous => [...new Set([...previous, crop])]);
 
-      if (data.lots && Array.isArray(data.lots) && data.lots.length > 0) {
-        const newLots: ProductLot[] = data.lots.map((lot: Record<string, string | number | null>) => ({
-          id: lot.id as string,
-          productId: lot.product_id as string,
-          lotNumber: lot.lot_number as string,
-          quantity: Number(lot.quantity),
-          expirationDate: lot.expiration_date ? parseDate(lot.expiration_date as string) : undefined,
-          createdAt: new Date(lot.created_at as string),
-          updatedAt: new Date(lot.updated_at as string),
-        }));
-
-        setProductLots(prev => [...newLots, ...prev]);
-      }
+      await loadProductLots();
     } catch (error) {
       console.error('Error adding product:', error);
       throw error;
@@ -716,10 +696,9 @@ const InstitutionData: React.FC<{
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase.from('products').delete().eq('id', id).select('id').single();
-      if (error) throw error;
-
-      setProducts(previous => previous.filter(product => product.id !== id));
+      const product=products.find(p=>p.id===id);if(!product)throw new Error('Produto indisponível.');
+      await totalInventoryWrite('archive',{product_id:id,expected_quantity:product.quantityInStock,expected_updated_at:product.updatedAt.toISOString()});
+      await loadProducts();
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes('23503') || msg.includes('restrict') || msg.includes('RESTRICT')) {
@@ -819,7 +798,7 @@ const InstitutionData: React.FC<{
     productId: string,
     quantity: number,
     idempotencyKey: string,
-    lotId?: string | null,
+    _lotId?: string | null,
     reason?: string | null,
     notes?: string | null,
     unitCost?: number | null
@@ -827,18 +806,7 @@ const InstitutionData: React.FC<{
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await auditedStockRpc('add_inventory_stock', {
-        p_product_id: productId,
-        p_quantity: quantity,
-        p_idempotency_key: idempotencyKey,
-        p_lot_id: lotId ?? null,
-        p_reason: reason ?? null,
-        p_notes: notes ?? null,
-        p_unit_cost: unitCost ?? null,
-      });
-
-      if (error) throw error;
-
+      await totalInventoryWrite('receive',{product_id:productId,quantity,reason,notes,unit_cost:unitCost},idempotencyKey);
       await loadProducts();
       await loadProductLots();
     } catch (error) {
@@ -852,25 +820,14 @@ const InstitutionData: React.FC<{
     targetQuantity: number,
     reason: string,
     idempotencyKey: string,
-    lotId?: string | null,
+    _lotId?: string | null,
     notes?: string | null,
     expectedQuantity?: number
   ) => {
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await auditedStockRpc('adjust_inventory_stock', {
-        p_product_id: productId,
-        p_target_quantity: targetQuantity,
-        p_expected_quantity: expectedQuantity ?? null,
-        p_reason: reason,
-        p_idempotency_key: idempotencyKey,
-        p_lot_id: lotId ?? null,
-        p_notes: notes ?? null,
-      });
-
-      if (error) throw error;
-
+      await totalInventoryWrite('adjust',{product_id:productId,quantity:targetQuantity,expected_quantity:expectedQuantity??products.find(p=>p.id===productId)?.quantityInStock,reason,notes},idempotencyKey);
       await loadProducts();
       await loadProductLots();
     } catch (error) {
@@ -957,6 +914,11 @@ const InstitutionData: React.FC<{
     }
   };
 
+  const saveExpiry=async(productId:string,lotNumber:string,expirationDate:string,lot?:ProductLot)=>{
+   if(!isOnline)throw new Error(READ_ONLY_MSG);
+   await totalInventoryWrite('expiry_save',{product_id:productId,lot_number:lotNumber,expiration_date:expirationDate||null,lot_id:lot?.id,expected_lot_updated_at:lot?.updatedAt.toISOString()});await loadProductLots();
+  };
+  const deleteExpiry=async(lot:ProductLot)=>{if(!isOnline)throw new Error(READ_ONLY_MSG);await totalInventoryWrite('expiry_delete',{product_id:lot.productId,lot_id:lot.id,expected_lot_updated_at:lot.updatedAt.toISOString()});await loadProductLots();};
   const saveAreaGeometry = async (areaId: string, geojson: string) => {
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
@@ -1069,7 +1031,7 @@ const InstitutionData: React.FC<{
     areas: seasonalAreas, addArea, updateArea, deleteArea, getAreaById,
     operations: operations.filter(op => !activeSeason || op.season_id === activeSeason.id),
     addOperation, updateOperation, deleteOperation, getOperationsByAreaId,
-    products, addProduct, updateProduct, deleteProduct, getProductById,
+    products:products.filter(p=>!p.archivedAt), allProducts:products, stockControl,setStockControl,saveExpiry,deleteExpiry, addProduct, updateProduct, deleteProduct, getProductById,
     productLots, addLot, updateLot, deleteLot, getLotsByProductId,
   addInventoryStock, adjustInventoryStock, archiveLot,
   reloadInventory: async () => { await Promise.all([loadProducts(), loadProductLots()]); },

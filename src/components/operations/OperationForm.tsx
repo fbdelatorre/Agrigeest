@@ -1,16 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
-import { Operation, ProductUsage, ProductLot } from '../../types';
+import { Operation, ProductUsage } from '../../types';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 import Button from '../ui/Button';
 import ProductSearchInput from '../ui/ProductSearchInput';
-import { Save, X, Plus, AlertTriangle, Layers } from 'lucide-react';
+import { Save, X, Plus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-import { dateToInputValue, inputValueToDate, formatDateForDisplay } from '../../utils/dateHelpers';
-import { FLOAT_NOISE_THRESHOLD, formatQuantity } from '../../utils/quantityFormat';
+import { dateToInputValue, inputValueToDate } from '../../utils/dateHelpers';
+import { formatQuantity } from '../../utils/quantityFormat';
 import { groupOperationUsage } from '../../utils/operationStock';
 
 interface OperationFormProps {
@@ -25,15 +25,7 @@ interface FormProductUsage {
   productId: string;
   quantity: string;
   dose: string;
-  lotId?: string;
-  lotAllocations?: FormLotAllocation[];
-  isLegacy: boolean;
   original?: ProductUsage;
-}
-
-interface FormLotAllocation {
-  lotId: string;
-  quantity: string;
 }
 
 const OperationForm: React.FC<OperationFormProps> = ({
@@ -44,7 +36,9 @@ const OperationForm: React.FC<OperationFormProps> = ({
   submitting = false,
 }) => {
   const navigate = useNavigate();
-  const { areas, products, activeSeason, getLotsByProductId } = useAppContext();
+  const {areas,products:activeProducts,getProductById,activeSeason,stockControl}=useAppContext();
+  const historical=(initialData.productsUsed??[]).map(u=>getProductById(u.productId)).filter((p):p is NonNullable<typeof p>=>!!p);
+  const products=[...new Map([...activeProducts,...historical].map(p=>[p.id,p])).values()];
   const { language } = useLanguage();
   const { isOnline } = useNetworkStatus();
 
@@ -66,29 +60,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
     description: initialData.description || '',
     operatedBy: initialData.operatedBy || '',
     productsUsed: groupOperationUsage(initialData.productsUsed || [], initialData.operationSize ?? initialArea?.size ?? 0).map<FormProductUsage>(usage => {
-      const isLegacy = !usage.lotAllocations;
-      if (isLegacy) {
-        return {
-          productId: usage.productId,
-          dose: usage.dose?.toString().replace('.', ',') || '0',
-          quantity: usage.quantity.toString().replace('.', ','),
-          lotId: usage.lotId,
-          isLegacy: true,
-          original: usage,
-        };
-      }
-      return {
-        productId: usage.productId,
-        dose: usage.dose?.toString().replace('.', ',') || '0',
-        quantity: usage.quantity.toString().replace('.', ','),
-        lotId: usage.lotId,
-        lotAllocations: (usage.lotAllocations || []).map(alloc => ({
-          lotId: alloc.lotId || '',
-          quantity: alloc.quantity.toString().replace('.', ','),
-        })),
-        isLegacy: false,
-        original: usage,
-      };
+      return {productId:usage.productId,dose:usage.dose?.toString().replace('.',',')||'0',quantity:usage.quantity.toString().replace('.',','),original:usage};
     }),
     notes: initialData.notes || '',
     operationSize: initialData.operationSize?.toString() || initialArea?.size.toString() || '',
@@ -101,17 +73,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
   const [newOperationType, setNewOperationType] = useState('');
   const [customOperationTypes, setCustomOperationTypes] = useState<string[]>([]);
   const [isOperationSizeEditable, setIsOperationSizeEditable] = useState(false);
-  const [fefoChecked, setFefoChecked] = useState<boolean[]>([]);
-  const [fefoApplied, setFefoApplied] = useState<boolean[]>([]);
-  const [showFefoWarning, setShowFefoWarning] = useState(false);
-  const [fefoPendingIndex, setFefoPendingIndex] = useState<number | null>(null);
-  const [showFefoReconfirm, setShowFefoReconfirm] = useState(false);
-  const [fefoReconfirmIndex, setFefoReconfirmIndex] = useState<number | null>(null);
-  const [dontShowFefoWarning, setDontShowFefoWarning] = useState(false);
-  const [autoUseLots, setAutoUseLots] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
-  const hideFefoWarningStored = typeof localStorage !== 'undefined' && localStorage.getItem('agriGest_hide_fefo_warning') === 'true';
-
   const formatNumber = (value: string): string => {
     return value.replace(/[^\d,]/g, '');
   };
@@ -180,12 +142,10 @@ const OperationForm: React.FC<OperationFormProps> = ({
       updatedProducts[index] = {
         ...updatedProducts[index],
         productId: value,
-        lotId: '',
         dose: updatedProducts[index]?.dose || '0',
         quantity: updatedProducts[index]?.dose
           ? (parseNumber(updatedProducts[index].dose) * operationSize).toString().replace('.', ',')
           : '0',
-        lotAllocations: updatedProducts[index].isLegacy ? undefined : [],
       };
     } else if (field === 'dose') {
       const formattedValue = formatNumber(value);
@@ -200,11 +160,6 @@ const OperationForm: React.FC<OperationFormProps> = ({
         quantity: formatNumber(value),
         dose: operationSize > 0 ? (parseNumber(formatNumber(value)) / operationSize).toString().replace('.', ',') : '0',
       };
-    } else if (field === 'lotId') {
-      updatedProducts[index] = {
-        ...updatedProducts[index],
-        lotId: value,
-      };
     }
 
     setFormData((prev) => ({
@@ -213,64 +168,12 @@ const OperationForm: React.FC<OperationFormProps> = ({
     }));
   };
 
-  const convertToAllocations = (index: number) => {
-    const updatedProducts = [...formData.productsUsed];
-    const usage = updatedProducts[index];
-    if (usage.isLegacy) {
-      if (usage.lotId) {
-        updatedProducts[index] = {
-          ...usage,
-          isLegacy: false,
-          lotAllocations: [{ lotId: usage.lotId, quantity: usage.quantity }],
-          lotId: undefined,
-        };
-      } else {
-        updatedProducts[index] = {
-          ...usage,
-          isLegacy: false,
-          lotAllocations: [{ lotId: '', quantity: usage.quantity }],
-          lotId: undefined,
-        };
-      }
-    }
-    setFormData((prev) => ({ ...prev, productsUsed: updatedProducts }));
-  };
-
-  const handleAllocationChange = (productIndex: number, allocIndex: number, field: 'lotId' | 'quantity', value: string) => {
-    const updatedProducts = [...formData.productsUsed];
-    const allocations = [...(updatedProducts[productIndex].lotAllocations || [])];
-
-    if (field === 'lotId') {
-      allocations[allocIndex] = { ...allocations[allocIndex], lotId: value };
-    } else if (field === 'quantity') {
-      allocations[allocIndex] = { ...allocations[allocIndex], quantity: formatNumber(value) };
-    }
-
-    updatedProducts[productIndex] = { ...updatedProducts[productIndex], lotAllocations: allocations };
-    setFormData((prev) => ({ ...prev, productsUsed: updatedProducts }));
-  };
-
-  const addAllocation = (productIndex: number) => {
-    const updatedProducts = [...formData.productsUsed];
-    const allocations = [...(updatedProducts[productIndex].lotAllocations || [])];
-    allocations.push({ lotId: '', quantity: '0' });
-    updatedProducts[productIndex] = { ...updatedProducts[productIndex], lotAllocations: allocations };
-    setFormData((prev) => ({ ...prev, productsUsed: updatedProducts }));
-  };
-
-  const removeAllocation = (productIndex: number, allocIndex: number) => {
-    const updatedProducts = [...formData.productsUsed];
-    const allocations = (updatedProducts[productIndex].lotAllocations || []).filter((_, i) => i !== allocIndex);
-    updatedProducts[productIndex] = { ...updatedProducts[productIndex], lotAllocations: allocations };
-    setFormData((prev) => ({ ...prev, productsUsed: updatedProducts }));
-  };
-
   const addProductUsage = () => {
     setFormData((prev) => ({
       ...prev,
       productsUsed: [
         ...prev.productsUsed,
-        { productId: '', quantity: '0', dose: '0', lotAllocations: [], isLegacy: false },
+        { productId: '', quantity: '0', dose: '0' },
       ],
     }));
   };
@@ -289,285 +192,6 @@ const OperationForm: React.FC<OperationFormProps> = ({
       setNewOperationType('');
       setShowNewTypeInput(false);
     }
-  };
-
-  const getDaysUntilExpiration = (date?: Date): number | null => {
-    if (!date) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const exp = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const diffMs = exp.getTime() - today.getTime();
-    return Math.round(diffMs / (1000 * 60 * 60 * 24));
-  };
-
-  const getExpirationLabel = (date?: Date): string => {
-    const days = getDaysUntilExpiration(date);
-    if (days === null) return language === 'pt' ? 'sem validade' : 'no expiry';
-    if (days < 0) return language === 'pt' ? `vencido há ${Math.abs(days)} dias` : `expired ${Math.abs(days)} days ago`;
-    if (days === 0) return language === 'pt' ? 'vence hoje' : 'expires today';
-    if (days <= 30) return language === 'pt' ? `vence em ${days} dias` : `expires in ${days} days`;
-    return formatDateForDisplay(date, language === 'pt' ? 'pt-BR' : 'en-US');
-  };
-
-  const getExpirationDetail = (date?: Date): { label: string; className: string } => {
-    const days = getDaysUntilExpiration(date);
-    if (days === null) return { label: language === 'pt' ? 'Sem data de validade' : 'No expiration date', className: 'text-gray-500' };
-    if (days < 0) return { label: language === 'pt' ? `Vencido há ${Math.abs(days)} dias` : `Expired ${Math.abs(days)} days ago`, className: 'text-danger-600' };
-    if (days === 0) return { label: language === 'pt' ? 'Vence hoje' : 'Expires today', className: 'text-warning-600' };
-    if (days <= 30) return { label: language === 'pt' ? `Vence em ${days} dias` : `Expires in ${days} days`, className: 'text-warning-600' };
-    return { label: formatDateForDisplay(date, language === 'pt' ? 'pt-BR' : 'en-US'), className: 'text-gray-600' };
-  };
-
-
-
-  const sortLotsForDisplay = (lots: ProductLot[]): ProductLot[] => {
-    return [...lots].sort((a, b) => {
-      const aDays = getDaysUntilExpiration(a.expirationDate);
-      const bDays = getDaysUntilExpiration(b.expirationDate);
-
-      const aExpired = aDays !== null && aDays < 0;
-      const bExpired = bDays !== null && bDays < 0;
-      if (aExpired && !bExpired) return -1;
-      if (!aExpired && bExpired) return 1;
-
-      const aNear = aDays !== null && aDays >= 0 && aDays <= 30;
-      const bNear = bDays !== null && bDays >= 0 && bDays <= 30;
-      if (aNear && !bNear) return -1;
-      if (!aNear && bNear) return 1;
-
-      if (aDays !== null && bDays !== null) {
-        if (aExpired && bExpired) return bDays - aDays;
-        return aDays - bDays;
-      }
-      if (aDays !== null && bDays === null) return -1;
-      if (aDays === null && bDays !== null) return 1;
-
-      return a.lotNumber.localeCompare(b.lotNumber);
-    });
-  };
-
-  // Debits this operation already applied, grouped as the save function records them (by line lot id).
-  const previousConsumption = (isEditing ? initialData.productsUsed ?? [] : []).reduce(
-    (acc, usage) => {
-      for (const allocation of usage.lotAllocations ?? [usage]) {
-        if (allocation.lotId) {
-          acc.lots[allocation.lotId] = (acc.lots[allocation.lotId] || 0) + allocation.quantity;
-        } else {
-          acc.untracked[usage.productId] = (acc.untracked[usage.productId] || 0) + allocation.quantity;
-        }
-      }
-      return acc;
-    },
-    { lots: {} as Record<string, number>, untracked: {} as Record<string, number> }
-  );
-
-  const getLotAvailable = (lot: ProductLot): number => {
-    return lot.quantity + (previousConsumption.lots[lot.id] || 0);
-  };
-
-  const getSelectableLots = (allLots: ProductLot[], currentLotId?: string): ProductLot[] => {
-    return allLots.filter(lot => getLotAvailable(lot) >= FLOAT_NOISE_THRESHOLD || lot.id === currentLotId);
-  };
-
-  const getUntrackedAvailable = (productId: string): number => {
-    const product = products.find(p => p.id === productId);
-    if (!product) return 0;
-    const tracked = getLotsByProductId(productId).reduce((sum, l) => sum + l.quantity, 0);
-    const untracked = product.quantityInStock - tracked + (previousConsumption.untracked[productId] || 0);
-    return untracked < 0 ? 0 : untracked;
-  };
-
-  const getAllocationsTotal = (usage: FormProductUsage): number => {
-    if (!usage.lotAllocations) return 0;
-    return usage.lotAllocations.reduce((sum, a) => sum + parseNumber(a.quantity), 0);
-  };
-
-  const stockLinesOf = (items: { lotId?: string | null; quantity: number }[]) =>
-    items
-      .filter(item => item.quantity > 0)
-      .map(item => ({ lotId: item.lotId || '', quantity: item.quantity }))
-      .sort((a, b) => a.lotId.localeCompare(b.lotId));
-
-  const isUnchangedUsage = (usage: FormProductUsage): boolean => {
-    const original = usage.original;
-    if (!original || original.productId !== usage.productId) return false;
-    if (Math.abs(parseNumber(usage.quantity) - original.quantity) > 0.000001) return false;
-    if (Math.abs(parseNumber(usage.dose) - (original.dose ?? 0)) > 0.000001) return false;
-
-    const originalLines = stockLinesOf(
-      original.lotAllocations ?? [{ lotId: original.lotId, quantity: original.quantity }]
-    );
-    const currentLines = stockLinesOf(
-      usage.isLegacy
-        ? [{ lotId: usage.lotId, quantity: parseNumber(usage.quantity) }]
-        : (usage.lotAllocations || []).map(alloc => ({ lotId: alloc.lotId, quantity: parseNumber(alloc.quantity) }))
-    );
-
-    return originalLines.length === currentLines.length &&
-      originalLines.every((line, i) =>
-        line.lotId === currentLines[i].lotId &&
-        Math.abs(line.quantity - currentLines[i].quantity) <= 0.000001
-      );
-  };
-
-  const buildFefoAllocations = (productId: string, needed: number): FormLotAllocation[] => {
-    const allocations: FormLotAllocation[] = [];
-    if (needed <= 0) return allocations;
-
-    const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
-    const toInput = (n: number) => String(n).replace('.', ',');
-    const takeWithin = (available: number, remainingNeeded: number) => {
-      const take = Math.min(available, remainingNeeded);
-      const rounded = round6(take);
-      return rounded > available ? Math.floor(take * 1e6) / 1e6 : rounded;
-    };
-    let remaining = needed;
-
-    const untracked = getUntrackedAvailable(productId);
-    if (untracked >= FLOAT_NOISE_THRESHOLD) {
-      const take = takeWithin(untracked, remaining);
-      allocations.push({ lotId: '', quantity: toInput(take) });
-      remaining = round6(remaining - take);
-    }
-
-    const sortedLots = getLotsByProductId(productId)
-      .filter(l => getLotAvailable(l) >= FLOAT_NOISE_THRESHOLD)
-      .sort((a, b) => {
-        const aDays = getDaysUntilExpiration(a.expirationDate);
-        const bDays = getDaysUntilExpiration(b.expirationDate);
-        if (aDays !== null && bDays !== null) return aDays - bDays;
-        if (aDays !== null && bDays === null) return -1;
-        if (aDays === null && bDays !== null) return 1;
-        return a.lotNumber.localeCompare(b.lotNumber);
-      });
-
-    for (const lot of sortedLots) {
-      if (remaining <= 0) break;
-      const take = takeWithin(getLotAvailable(lot), remaining);
-      allocations.push({ lotId: lot.id, quantity: toInput(take) });
-      remaining = round6(remaining - take);
-    }
-
-    return allocations;
-  };
-
-  const applyFEFO = (index: number) => {
-    const usage = formData.productsUsed[index];
-    if (!products.some(p => p.id === usage.productId)) return;
-
-    const needed = parseNumber(usage.quantity);
-    if (needed <= 0) return;
-
-    const updatedProducts = [...formData.productsUsed];
-    updatedProducts[index] = {
-      ...usage,
-      lotAllocations: buildFefoAllocations(usage.productId, needed),
-    };
-    setFormData(prev => ({ ...prev, productsUsed: updatedProducts }));
-  };
-
-  const isDistributionFeasible = (usage: FormProductUsage): boolean => {
-    const allocations = usage.lotAllocations || [];
-    if (allocations.length === 0) return false;
-    if (allocations.some(alloc => parseNumber(alloc.quantity) <= 0)) return false;
-    if (Math.abs(getAllocationsTotal(usage) - parseNumber(usage.quantity)) > 0.000001) return false;
-
-    const untrackedNeeded = allocations
-      .filter(alloc => !alloc.lotId)
-      .reduce((sum, alloc) => sum + parseNumber(alloc.quantity), 0);
-    if (untrackedNeeded > getUntrackedAvailable(usage.productId) + 0.000001) return false;
-
-    const lots = getLotsByProductId(usage.productId);
-    return allocations.filter(alloc => alloc.lotId).every(alloc => {
-      const lot = lots.find(l => l.id === alloc.lotId);
-      return !!lot && parseNumber(alloc.quantity) <= getLotAvailable(lot) + 0.000001;
-    });
-  };
-
-  useEffect(() => {
-    if (!autoUseLots) return;
-    setFormData(prev => {
-      let changed = false;
-      const nextProducts = prev.productsUsed.map(usage => {
-        if (usage.isLegacy || !usage.productId || isUnchangedUsage(usage)) return usage;
-        if (isDistributionFeasible(usage)) return usage;
-        const allocations = buildFefoAllocations(usage.productId, parseNumber(usage.quantity));
-        if (JSON.stringify(allocations) === JSON.stringify(usage.lotAllocations || [])) return usage;
-        changed = true;
-        return { ...usage, lotAllocations: allocations };
-      });
-      return changed ? { ...prev, productsUsed: nextProducts } : prev;
-    });
-  }, [autoUseLots, formData.productsUsed, buildFefoAllocations]);
-
-  const handleFefoToggle = (index: number) => {
-    const isChecked = fefoChecked[index] || false;
-
-    if (isChecked) {
-      setFefoChecked(prev => { const n = [...prev]; n[index] = false; return n; });
-      setFefoApplied(prev => { const n = [...prev]; n[index] = false; return n; });
-      return;
-    }
-
-    const usage = formData.productsUsed[index];
-    if (!usage.productId || usage.isLegacy) return;
-
-    const hasAllocations = (usage.lotAllocations || []).some(a => parseNumber(a.quantity) > 0);
-
-    if (hasAllocations) {
-      setShowFefoReconfirm(true);
-      setFefoReconfirmIndex(index);
-      return;
-    }
-
-    if (hideFefoWarningStored) {
-      setFefoChecked(prev => { const n = [...prev]; n[index] = true; return n; });
-      applyFEFO(index);
-      setFefoApplied(prev => { const n = [...prev]; n[index] = true; return n; });
-    } else {
-      setShowFefoWarning(true);
-      setFefoPendingIndex(index);
-    }
-  };
-
-  const handleFefoWarningContinue = () => {
-    const index = fefoPendingIndex;
-    if (index === null) return;
-
-    if (dontShowFefoWarning) {
-      try { localStorage.setItem('agriGest_hide_fefo_warning', 'true'); } catch { /* ignore */ }
-    }
-
-    setFefoChecked(prev => { const n = [...prev]; n[index] = true; return n; });
-    applyFEFO(index);
-    setFefoApplied(prev => { const n = [...prev]; n[index] = true; return n; });
-
-    setShowFefoWarning(false);
-    setFefoPendingIndex(null);
-    setDontShowFefoWarning(false);
-  };
-
-  const handleFefoWarningCancel = () => {
-    setShowFefoWarning(false);
-    setFefoPendingIndex(null);
-    setDontShowFefoWarning(false);
-  };
-
-  const handleFefoReconfirmContinue = () => {
-    const index = fefoReconfirmIndex;
-    if (index === null) return;
-
-    setFefoChecked(prev => { const n = [...prev]; n[index] = true; return n; });
-    applyFEFO(index);
-    setFefoApplied(prev => { const n = [...prev]; n[index] = true; return n; });
-
-    setShowFefoReconfirm(false);
-    setFefoReconfirmIndex(null);
-  };
-
-  const handleFefoReconfirmCancel = () => {
-    setShowFefoReconfirm(false);
-    setFefoReconfirmIndex(null);
   };
 
   const validate = (): boolean => {
@@ -634,56 +258,14 @@ const OperationForm: React.FC<OperationFormProps> = ({
         newErrors[`dose-${index}`] = language === 'pt' ? 'Dose não pode ser negativa' : 'Dose cannot be negative';
       }
 
-      if (!usage.isLegacy && !isUnchangedUsage(usage) && usage.lotAllocations && usage.lotAllocations.length > 0) {
-        const allocTotal = getAllocationsTotal(usage);
-        const qtyTotal = parseNumber(usage.quantity);
-        if (Math.abs(allocTotal - qtyTotal) > 0.000001) {
-          newErrors[`allocTotal-${index}`] = language === 'pt'
-            ? `Distribuição (${allocTotal}) não corresponde à quantidade (${qtyTotal})`
-            : `Distribution (${allocTotal}) does not match quantity (${qtyTotal})`;
-        }
-
-        const allocations = usage.lotAllocations;
-        if (!newErrors[`allocTotal-${index}`]) {
-          const untrackedAllocated = allocations
-            .filter(alloc => !alloc.lotId)
-            .reduce((sum, alloc) => sum + parseNumber(alloc.quantity), 0);
-          const untrackedAvailable = getUntrackedAvailable(usage.productId);
-          if (untrackedAllocated > untrackedAvailable + 0.000001) {
-            newErrors[`allocTotal-${index}`] = language === 'pt'
-              ? `Saldo sem lote insuficiente (disponível: ${untrackedAvailable})`
-              : `Insufficient untracked stock (available: ${untrackedAvailable})`;
-          }
-        }
-        allocations.forEach(alloc => {
-          const lot = getLotsByProductId(usage.productId).find(l => l.id === alloc.lotId);
-          if (lot && parseNumber(alloc.quantity) > getLotAvailable(lot) + 0.000001) {
-            newErrors[`allocTotal-${index}`] = language === 'pt'
-              ? `Quantidade maior que o disponível no lote ${lot.lotNumber} (${formatQuantity(getLotAvailable(lot), language)})`
-              : `Quantity exceeds available stock in lot ${lot.lotNumber} (${formatQuantity(getLotAvailable(lot), language)})`;
-          }
-        });
-
-        const seenLotIds: string[] = [];
-        let nullCount = 0;
-        usage.lotAllocations.forEach((alloc, aIdx) => {
-          if (parseNumber(alloc.quantity) <= 0) {
-            newErrors[`allocQty-${index}-${aIdx}`] = language === 'pt' ? 'Quantidade deve ser maior que 0' : 'Quantity must be greater than 0';
-          }
-          if (!alloc.lotId) {
-            nullCount++;
-            if (nullCount > 1) {
-              newErrors[`allocLot-${index}-${aIdx}`] = language === 'pt' ? 'Apenas uma origem sem lote' : 'Only one no-lot source';
-            }
-          } else {
-            if (seenLotIds.includes(alloc.lotId)) {
-              newErrors[`allocLot-${index}-${aIdx}`] = language === 'pt' ? 'Lote duplicado' : 'Duplicate lot';
-            }
-            seenLotIds.push(alloc.lotId);
-          }
-        });
-      }
     });
+    if(stockControl){
+     const requested=new Map<string,number>(),previous=new Map<string,number>();
+     for(const u of initialData.productsUsed??[])previous.set(u.productId,(previous.get(u.productId)??0)+u.quantity);
+     formData.productsUsed.forEach(u=>requested.set(u.productId,(requested.get(u.productId)??0)+parseNumber(u.quantity)));
+     formData.productsUsed.forEach((u,index)=>{const product=getProductById(u.productId),used=requested.get(u.productId)??0,prior=previous.get(u.productId)??0;
+      if(product&&used>prior&&used>product.quantityInStock+prior)newErrors[`quantity-${index}`]='Estoque insuficiente. Confira o saldo total do produto.';});
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -705,27 +287,9 @@ const OperationForm: React.FC<OperationFormProps> = ({
       endDate: formData.endDate ? inputValueToDate(formData.endDate) : undefined,
       nextOperationDate: formData.nextOperationDate ? inputValueToDate(formData.nextOperationDate) : undefined,
       productsUsed: formData.productsUsed.flatMap((usage): ProductUsage[] => {
-        if (usage.original && isUnchangedUsage(usage)) return [usage.original];
-        const quantity = parseNumber(usage.quantity);
-        const dose = parseNumber(usage.dose);
-        const snapshot = usage.original?.productId === usage.productId ? {
-          productNameSnapshot: usage.original.productNameSnapshot, unitSnapshot: usage.original.unitSnapshot,
-          unitPriceSnapshot: usage.original.unitPriceSnapshot,
-        } : {};
-        if (usage.isLegacy) {
-          return [{ ...snapshot, productId: usage.productId, quantity, dose, lotId: usage.lotId }];
-        }
-        const sources = (usage.lotAllocations || []).filter(alloc => parseNumber(alloc.quantity) > 0);
-        if (sources.length === 0) {
-          return [{ ...snapshot, productId: usage.productId, quantity, dose }];
-        }
-        return sources.map(alloc => ({
-          ...snapshot,
-          productId: usage.productId,
-          quantity: parseNumber(alloc.quantity),
-          dose,
-          ...(alloc.lotId ? { lotId: alloc.lotId } : {}),
-        }));
+        const quantity=parseNumber(usage.quantity),dose=parseNumber(usage.dose);
+        const snapshot=usage.original?.productId===usage.productId?{productNameSnapshot:usage.original.productNameSnapshot,unitSnapshot:usage.original.unitSnapshot,unitPriceSnapshot:usage.original.unitPriceSnapshot}:{};
+        return [{...snapshot,productId:usage.productId,quantity,dose}];
       }),
       operationSize: parseNumber(formData.operationSize),
       yieldPerHectare: formData.yieldPerHectare ? parseNumber(formData.yieldPerHectare) : undefined,
@@ -984,25 +548,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
           {language === 'pt' ? 'Produtos Utilizados' : 'Products Used'}
         </h3>
 
-        <label className="flex items-start gap-3 mb-4 p-3 rounded-md bg-brand-50 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={autoUseLots}
-            onChange={(e) => setAutoUseLots(e.target.checked)}
-            className="mt-1 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-          />
-          <span className="text-sm text-gray-700">
-            <span className="block font-medium">
-              {language === 'pt' ? 'Usar lotes automaticamente para todos os produtos' : 'Use lots automatically for all products'}
-            </span>
-            <span className="block text-xs text-gray-600 mt-0.5">
-              {language === 'pt'
-                ? 'Opcional. Os lotes com validade mais próxima são usados primeiro.'
-                : 'Optional. Lots with the nearest expiry are used first.'}
-            </span>
-          </span>
-        </label>
-
+        <p className="text-sm text-gray-600 mb-4">A quantidade utilizada será descontada do saldo total do produto.{!stockControl&&' Controle de estoque desativado: o saldo poderá ficar negativo.'}</p>
         {formData.productsUsed.length === 0 && (
           <div className="bg-gray-50 p-4 rounded-md text-center text-gray-500">
             {language === 'pt'
@@ -1013,7 +559,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
 
         {formData.productsUsed.map((usage, index) => {
           const product = products.find(p => p.id === usage.productId);
-          const availableLots = product ? getLotsByProductId(product.id) : [];
+
 
           return (
             <div key={index} className="mb-4 p-4 bg-gray-50 rounded-md">
@@ -1072,247 +618,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
                 </p>
               )}
 
-              {usage.isLegacy ? (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {language === 'pt' ? 'Lote' : 'Lot'}
-                      </label>
-                      <Select aria-label={language === 'pt' ? 'Lote' : 'Lot'} value={usage.lotId || ''}
-                        onChange={event => handleProductChange(index, 'lotId', event.target.value)}
-                        disabled={!product || availableLots.length === 0}
-                        options={[
-                          { value: '', label: availableLots.length
-                            ? (language === 'pt' ? 'Selecione um lote' : 'Select a lot')
-                            : (language === 'pt' ? 'Sem lotes' : 'No lots') },
-                          ...sortLotsForDisplay(getSelectableLots(availableLots, usage.lotId)).map(lot => ({
-                            value: lot.id, label: lot.lotNumber + ' — ' + formatQuantity(getLotAvailable(lot), language) +
-                              ' ' + (product?.unit ?? '') + ' — ' + getExpirationLabel(lot.expirationDate),
-                          })),
-                          ...(usage.lotId && !availableLots.some(lot => lot.id === usage.lotId)
-                            ? [{ value: usage.lotId, label: language === 'pt' ? 'Lote histórico indisponível' : 'Historical lot unavailable' }]
-                            : []),
-                        ]} />
-                      {(() => {
-                        if (!usage.lotId) return null;
-                        const selectedLot = availableLots.find(l => l.id === usage.lotId);
-                        if (!selectedLot) return null;
-                        const expDetail = getExpirationDetail(selectedLot.expirationDate);
-                        return (
-                          <div className="mt-1 text-xs space-y-0.5">
-                            <p className="text-gray-600">{language === 'pt' ? 'Lote' : 'Lot'}: {selectedLot.lotNumber}</p>
-                            <p className="text-gray-600">{language === 'pt' ? 'Disponível' : 'Available'}: {formatQuantity(getLotAvailable(selectedLot), language)} {product?.unit}</p>
-                            {selectedLot.expirationDate && (
-                              <p className="text-gray-600">{language === 'pt' ? 'Validade' : 'Expiry'}: {formatDateForDisplay(selectedLot.expirationDate, language === 'pt' ? 'pt-BR' : 'en-US')}</p>
-                            )}
-                            <p className={expDetail.className}>{expDetail.label}</p>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                    <div className="pt-7">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        leftIcon={<Layers size={14} />}
-                        onClick={() => convertToAllocations(index)}
-                      >
-                        {language === 'pt' ? 'Distribuir entre lotes' : 'Split across lots'}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ) : autoUseLots ? (
-                <div className="space-y-1 border-t border-gray-200 pt-3 text-sm text-gray-600">
-                  {product && (usage.lotAllocations || []).length === 0 && (
-                    <p className="italic text-gray-500">
-                      {language === 'pt' ? 'Nenhum estoque disponível para distribuir.' : 'No stock available to distribute.'}
-                    </p>
-                  )}
-                  {(usage.lotAllocations || []).map((alloc, aIdx) => {
-                    const allocLot = alloc.lotId ? availableLots.find(l => l.id === alloc.lotId) : null;
-                    return (
-                      <p key={aIdx}>
-                        {allocLot?.lotNumber || (language === 'pt' ? 'Sem lote' : 'No lot')}: {formatQuantity(parseNumber(alloc.quantity), language)} {product?.unit || ''}
-                      </p>
-                    );
-                  })}
-                  {errors[`allocTotal-${index}`] && (
-                    <p className="text-danger-600">{errors[`allocTotal-${index}`]}</p>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-2 border-t border-gray-200 pt-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-700">
-                      {language === 'pt' ? 'Origem do estoque' : 'Stock source'}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Plus size={14} />}
-                      onClick={() => addAllocation(index)}
-                      disabled={!product}
-                    >
-                      {language === 'pt' ? 'Adicionar origem' : 'Add source'}
-                    </Button>
-                  </div>
-
-                  {product && !usage.isLegacy && (
-                    <div className="flex items-center gap-2 py-1">
-                      <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={fefoChecked[index] || false}
-                          onChange={() => handleFefoToggle(index)}
-                          className="rounded border-gray-300 text-brand-600 shadow-sm focus:border-brand-300 focus:ring focus:ring-brand-200 focus:ring-opacity-50"
-                        />
-                        {language === 'pt'
-                          ? 'Distribuir automaticamente pelos lotes (prioriza os que vencem primeiro)'
-                          : 'Auto-distribute across lots (prioritizes soonest expiry)'}
-                      </label>
-                    </div>
-                  )}
-
-                  {fefoApplied[index] && (() => {
-                    const total = getAllocationsTotal(usage);
-                    const needed = parseNumber(usage.quantity);
-                    if (total < needed - 0.000001) {
-                      return (
-                        <p className="text-xs text-warning-700 bg-warning-50 px-3 py-1.5 rounded">
-                          {language === 'pt'
-                            ? `Estoque disponível insuficiente para distribuir a quantidade necessária. Distribuído: ${formatQuantity(total, language)} de ${formatQuantity(needed, language)}`
-                            : `Insufficient stock to distribute the required quantity. Distributed: ${formatQuantity(total, language)} of ${formatQuantity(needed, language)}`}
-                        </p>
-                      );
-                    }
-                    return (
-                      <p className="text-xs text-brand-600 bg-brand-50 px-3 py-1.5 rounded">
-                        {language === 'pt'
-                          ? 'Distribuição automática FEFO aplicada. Confira os lotes antes de salvar.'
-                          : 'Automatic FEFO distribution applied. Review lots before saving.'}
-                      </p>
-                    );
-                  })()}
-
-                  {(usage.lotAllocations || []).map((alloc, aIdx) => {
-                    const allocLot = alloc.lotId ? availableLots.find(l => l.id === alloc.lotId) : null;
-                    const isHistoricalLot = alloc.lotId && !allocLot;
-                    const isNoLot = !alloc.lotId;
-
-                    return (
-                      <div key={aIdx} className="flex items-start gap-2">
-                        <div className="flex-1">
-                          <Select aria-label={language === 'pt' ? 'Lote da origem' : 'Source lot'} value={alloc.lotId}
-                            onChange={event => handleAllocationChange(index, aIdx, 'lotId', event.target.value)}
-                            disabled={!product}
-                            options={[
-                              { value: '', label: language === 'pt' ? 'Sem lote' : 'No lot' },
-                              ...sortLotsForDisplay(getSelectableLots(availableLots, alloc.lotId)).map(lot => ({
-                                value: lot.id, label: lot.lotNumber + ' — ' + formatQuantity(getLotAvailable(lot), language) +
-                                  ' ' + (product?.unit ?? '') + ' — ' + getExpirationLabel(lot.expirationDate),
-                              })),
-                              ...(isHistoricalLot
-                                ? [{ value: alloc.lotId, label: language === 'pt' ? 'Lote histórico indisponível' : 'Historical lot unavailable' }]
-                                : []),
-                            ]} />
-                          {isNoLot && (
-                            <div className="mt-1 text-xs space-y-0.5">
-                              <p className="text-gray-600">{language === 'pt' ? 'Sem lote identificado' : 'No lot identified'}</p>
-                              <p className="text-gray-600">{language === 'pt' ? 'Disponível' : 'Available'}: {formatQuantity(getUntrackedAvailable(usage.productId), language)} {product?.unit || ''}</p>
-                            </div>
-                          )}
-                          {allocLot && (() => {
-                            const expDetail = getExpirationDetail(allocLot.expirationDate);
-                            return (
-                              <div className="mt-1 text-xs space-y-0.5">
-                                <p className="text-gray-600">{language === 'pt' ? 'Lote' : 'Lot'}: {allocLot.lotNumber}</p>
-                                <p className="text-gray-600">{language === 'pt' ? 'Disponível' : 'Available'}: {formatQuantity(allocLot.quantity, language)} {product?.unit || ''}</p>
-                                {allocLot.expirationDate && (
-                                  <p className="text-gray-600">{language === 'pt' ? 'Validade' : 'Expiry'}: {formatDateForDisplay(allocLot.expirationDate, language === 'pt' ? 'pt-BR' : 'en-US')}</p>
-                                )}
-                                <p className={expDetail.className}>{expDetail.label}</p>
-                              </div>
-                            );
-                          })()}
-                          {isHistoricalLot && (
-                            <p className="text-xs text-gray-500 mt-1">
-                              {language === 'pt' ? 'Lote histórico indisponível' : 'Historical lot unavailable'}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="w-32">
-                          <Input
-                            name={`allocQty-${index}-${aIdx}`}
-                            type="text"
-                            inputMode="decimal"
-                            value={alloc.quantity}
-                            onChange={(e) => handleAllocationChange(index, aIdx, 'quantity', e.target.value)}
-                            error={errors[`allocQty-${index}-${aIdx}`]}
-                            className="text-sm"
-                          />
-                        </div>
-
-                        <div className="pt-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={language === 'pt' ? 'Remover origem' : 'Remove source'}
-                            leftIcon={<X size={14} />}
-                            onClick={() => removeAllocation(index, aIdx)}
-                            className="text-danger-600 hover:text-danger-700 hover:bg-danger-50"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {(usage.lotAllocations || []).length === 0 && (
-                    <p className="text-sm text-gray-500 italic">
-                      {language === 'pt'
-                        ? 'Nenhum lote informado. Este campo é opcional.'
-                        : 'No lot selected. This field is optional.'}
-                    </p>
-                  )}
-
-                  {(() => {
-                    const total = getAllocationsTotal(usage);
-                    const qty = parseNumber(usage.quantity);
-                    const diff = total - qty;
-                    if (usage.lotAllocations && usage.lotAllocations.length > 0) {
-                      if (Math.abs(diff) < 0.000001) {
-                        return (
-                          <p className="text-sm text-green-600 font-medium">
-                            {language === 'pt' ? 'Distribuição completa' : 'Distribution complete'}: {formatQuantity(total, language)} / {formatQuantity(qty, language)} {product?.unit || ''}
-                          </p>
-                        );
-                      } else if (diff < 0) {
-                        return (
-                          <p className="text-sm text-orange-600 font-medium">
-                            {language === 'pt' ? `Falta distribuir ${formatQuantity(Math.abs(diff), language)}` : `Missing ${formatQuantity(Math.abs(diff), language)}`}: {formatQuantity(total, language)} / {formatQuantity(qty, language)} {product?.unit || ''}
-                          </p>
-                        );
-                      } else {
-                        return (
-                          <p className="text-sm text-danger-600 font-medium">
-                            {language === 'pt' ? `Excede em ${formatQuantity(diff, language)}` : `Exceeds by ${formatQuantity(diff, language)}`}: {formatQuantity(total, language)} / {formatQuantity(qty, language)} {product?.unit || ''}
-                          </p>
-                        );
-                      }
-                    }
-                    return null;
-                  })()}
-
-                  {errors[`allocTotal-${index}`] && (
-                    <p className="text-sm text-danger-600">{errors[`allocTotal-${index}`]}</p>
-                  )}
-                </div>
-              )}
+              {product&&<p className="text-sm text-gray-600">Saldo atual: {formatQuantity(product.quantityInStock,language)} {product.unit}{product.archivedAt?' · Produto arquivado: o estorno será tratado automaticamente.':''}</p>}
             </div>
           );
         })}
@@ -1379,60 +685,6 @@ const OperationForm: React.FC<OperationFormProps> = ({
         </Button>
       </div>
 
-      {showFefoWarning && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50" onClick={handleFefoWarningCancel}>
-          <div className="bg-white rounded-lg p-6 max-w-md mx-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start gap-3 mb-4">
-              <AlertTriangle size={24} className="text-warning-600 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-gray-700">
-                {language === 'pt'
-                  ? 'A seleção será automática, portanto atente-se a usar produtos com prazo de validade mais curto primeiro.'
-                  : 'The selection will be automatic, so please pay attention to using products with shorter expiration dates first.'}
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-              <input
-                type="checkbox"
-                checked={dontShowFefoWarning}
-                onChange={(e) => setDontShowFefoWarning(e.target.checked)}
-                className="rounded border-gray-300 text-brand-600 shadow-sm focus:border-brand-300 focus:ring focus:ring-brand-200 focus:ring-opacity-50"
-              />
-              {language === 'pt' ? 'Não exibir novamente este aviso' : "Don't show this warning again"}
-            </label>
-            <div className="flex justify-end gap-3">
-              <Button type="button" variant="outline" size="sm" onClick={handleFefoWarningCancel}>
-                {language === 'pt' ? 'Cancelar' : 'Cancel'}
-              </Button>
-              <Button type="button" size="sm" onClick={handleFefoWarningContinue}>
-                {language === 'pt' ? 'Continuar' : 'Continue'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showFefoReconfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50" onClick={handleFefoReconfirmCancel}>
-          <div className="bg-white rounded-lg p-6 max-w-md mx-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start gap-3 mb-4">
-              <AlertTriangle size={24} className="text-warning-600 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-gray-700">
-                {language === 'pt'
-                  ? 'A distribuição automática substituirá a distribuição atual deste produto. Deseja continuar?'
-                  : 'Automatic distribution will replace the current distribution for this product. Continue?'}
-              </p>
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button type="button" variant="outline" size="sm" onClick={handleFefoReconfirmCancel}>
-                {language === 'pt' ? 'Cancelar' : 'Cancel'}
-              </Button>
-              <Button type="button" size="sm" onClick={handleFefoReconfirmContinue}>
-                {language === 'pt' ? 'Redistribuir' : 'Redistribute'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </form>
   );
 };

@@ -73,6 +73,7 @@ export function toInventoryProduct(row: ProductRow, crop?: string): Product {
     description: row.description ?? undefined,
     supplier: row.supplier ?? undefined,
     quantityInStock: Number(row.quantity_in_stock),
+    archivedAt: (row as ProductRow & {archived_at?:string|null}).archived_at ? new Date((row as ProductRow & {archived_at:string}).archived_at) : undefined,
     minStockLevel: Number(row.min_stock_level),
     price: Number(row.price),
     createdAt: new Date(row.created_at ?? 0),

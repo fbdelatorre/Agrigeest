@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import StockPreferences from '../components/products/StockPreferences';
 import { Link as RouterLink } from 'react-router-dom';
 import RecordActions from '../components/ui/RecordActions';
 import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
@@ -632,6 +633,7 @@ export default function Settings() {
       {profile?.isAdmin && <RouterLink className="inline-block text-brand-700 underline" to="/audit">Auditoria de lançamentos e conferência de estoque</RouterLink>}
       {import.meta.env.VITE_LICENSE_PLANS === 'true' && <RouterLink className="inline-block text-brand-700 underline" to="/plano-e-licencas">Plano e licenças — teste Sandbox</RouterLink>}
 
+      <StockPreferences/>
       {/* Language Settings */}
       <Card>
         <Card.Header>
