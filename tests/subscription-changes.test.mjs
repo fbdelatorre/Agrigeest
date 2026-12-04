@@ -50,7 +50,7 @@ test('subscription requests bind prices and ownership, reserve one processor, pr
 });
 test('processor verifies suspension and handles lost responses through read-before-write without creating subscriptions',async()=>{
  const job={id:randomUUID(),lease:randomUUID(),action:'suspend',subscription_id:'sub_test',customer_id:'cus_test',period:'monthly'};let status='ACTIVE',writes=0,finished;
- const provider={getSubscription:async()=>({id:'sub_test',customer:'cus_test',cycle:'MONTHLY',status}),suspendSubscription:async()=>{writes++;status='INACTIVE';throw Error('fetch failed');}};
+ const provider={listRenewalPayments:async()=>({data:[],hasMore:false}),getPayment:async()=>null,cancelUnpaidRenewal:async()=>{},restorePayment:async()=>{},getSubscription:async()=>({id:'sub_test',customer:'cus_test',cycle:'MONTHLY',status}),suspendSubscription:async()=>{writes++;status='INACTIVE';throw Error('fetch failed');}};
  const worker=createSubscriptionProcessor({claim:async()=>job,prepare:async()=>{},finish:async(...args)=>{finished=args;},provider});assert.equal((await worker()).state,'failed');assert.equal(finished[2],'failed');assert.equal((await worker()).state,'processed');assert.equal(writes,1);assert.equal(finished[2],'done');
  const extras={...job,action:'extras',target_minor:1500,current_minor:1000,effective_on:'2026-12-22'};let prepared=false;
  const extraWorker=createSubscriptionProcessor({claim:async()=>extras,prepare:async()=>{prepared=true;},finish:async()=>{},provider:{getSubscription:async()=>({id:'sub_test',customer:'cus_test',cycle:'MONTHLY',status:'ACTIVE',value:15,nextDueDate:'2026-12-22'}),updateSubscriptionValue:async()=>{throw Error('Must not write twice');}}});assert.equal((await extraWorker()).state,'processed');assert.equal(prepared,true);

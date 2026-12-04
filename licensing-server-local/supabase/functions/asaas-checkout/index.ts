@@ -1,3 +1,4 @@
+import {parsePortalList} from '../_shared/portalList.mjs';
 import {holdHostedLicensing,inactiveHostedHandler,licensingServerValue} from '../_shared/hostedGate.mjs';
 import {createAsaasClient} from '../_shared/asaas.mjs';
 import {createCheckoutHandler} from '../_shared/checkout.mjs';
@@ -23,7 +24,7 @@ async function call(name:string,args:Record<string,unknown>,bearer?:string){
 }
 let provider;
 try{provider=createAsaasClient({environment,enableProduction,apiKey:serverValue('ASAAS_API_KEY')??'',callbackBaseUrl:serverValue('ASAAS_CALLBACK_URL')||undefined,onDiagnostic:(info:unknown)=>console.warn('Asaas checkout diagnostic',JSON.stringify(info))});}catch{Deno.serve(()=>Response.json({error:'CHECKOUT_NOT_CONFIGURED'},{status:503}));}
-if(provider)Deno.serve(createCheckoutHandler({environment,enableProduction,provider,allowedOrigins:billingAllowedOrigins(serverValue('ASAAS_CALLBACK_URL')||undefined),
+if(provider)Deno.serve(createCheckoutHandler({environment,enableProduction,provider,allowedOrigins:billingAllowedOrigins(serverValue('ASAAS_CALLBACK_URL')||undefined,parsePortalList(serverValue('ASAAS_ADDITIONAL_CALLBACK_URLS'))),
  onFailure:(info:unknown)=>console.warn('Checkout failure',JSON.stringify(info)),
  authenticate:async(request:Request)=>{
   const bearer=request.headers.get('authorization');if(!bearer?.startsWith('Bearer '))return null;

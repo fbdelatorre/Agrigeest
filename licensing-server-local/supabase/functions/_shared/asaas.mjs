@@ -44,8 +44,12 @@ export function createAsaasClient({environment='sandbox',apiKey,enableProduction
   listCheckoutPayments:checkoutId=>request('GET','/payments?checkoutSession='+encodeURIComponent(id(checkoutId))+'&limit=10'),
   listRecentPayments:({since,until,offset=0})=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(since??'')||!/^\d{4}-\d{2}-\d{2}$/.test(until??'')||!Number.isInteger(offset)||offset<0||offset>400)throw Error('INVALID_PAYMENT_SCAN');return request('GET','/payments?'+new URLSearchParams({'dateCreated[ge]':since,'dateCreated[le]':until,limit:'100',offset:String(offset)}));},
   listSubscriptionPayments:subscriptionId=>request('GET','/subscriptions/'+id(subscriptionId)+'/payments?limit=10'),
+  listRenewalPayments:(subscriptionId,cutoff,offset=0)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(cutoff??'')||!Number.isInteger(offset)||offset<0||offset>400)throw Error('INVALID_RENEWAL_SCAN');return request('GET','/payments?'+new URLSearchParams({subscription:id(subscriptionId),'dueDate[ge]':cutoff,limit:'100',offset:String(offset)}));},
+  cancelUnpaidRenewal:paymentId=>request('DELETE','/payments/'+id(paymentId)),
+  restorePayment:paymentId=>request('POST','/payments/'+id(paymentId)+'/restore'),
   getSubscription:subscriptionId=>request('GET','/subscriptions/'+id(subscriptionId)),
   suspendSubscription:subscriptionId=>request('PUT','/subscriptions/'+id(subscriptionId),{status:'INACTIVE',updatePendingPayments:false}),
+  resumeSubscription:(subscriptionId,nextDueDate)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(nextDueDate??'')||nextDueDate<=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))throw Error('RESUME_DATE_REQUIRES_REVIEW');return request('PUT','/subscriptions/'+id(subscriptionId),{status:'ACTIVE',nextDueDate,updatePendingPayments:false});},
   updateSubscriptionValue:(subscriptionId,amountMinor)=>{if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||amountMinor>1000000000)throw Error('INVALID_AMOUNT');return request('PUT','/subscriptions/'+id(subscriptionId),{value:amountMinor/100,updatePendingPayments:false});},
   cancelCheckout:checkoutId=>request('POST','/checkouts/'+id(checkoutId)+'/cancel'),
  };

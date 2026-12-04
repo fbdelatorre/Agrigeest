@@ -31,6 +31,7 @@ const reconcile=createReconciler({environment,enableProduction,provider,
 const subscriptionChanges=createSubscriptionProcessor({environment,enableProduction,provider,
  claim:(env:string)=>rpc('claim_subscription_change',{p_environment:env}),
  prepare:(id:string,lease:string,date:string)=>rpc('prepare_subscription_change',{p_id:id,p_lease:lease,p_date:date}),
+ prepareResume:(id:string,lease:string)=>rpc('prepare_subscription_resume',{p_id:id,p_lease:lease}),
  finish:(id:string,lease:string,result:string,code:string|null)=>rpc('finish_subscription_change',{p_id:id,p_lease:lease,p_result:result,p_code:code}),
 });
 Deno.serve(async(request:Request)=>{

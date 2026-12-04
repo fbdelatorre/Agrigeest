@@ -1,11 +1,13 @@
 import {createOfflineSigner,createOfflineAuthorizationHandler} from './offlineAuthorization.mjs';
+import {parsePortalList} from './portalList.mjs';
 export async function createHostedOfflineHandler(env,fetchImpl=fetch){
 // Somente chave pública + JWT do usuário nas consultas. Nunca usar service_role para autorizar.
 const target=env('SUPABASE_URL')??'',publicKey=env('SUPABASE_ANON_KEY')??'';
 const audience=env('AGRIGEST_OFFLINE_AUDIENCE')??'',enabled=env('AGRIGEST_OFFLINE_ENABLED')==='true';
 const project=env('AGRIGEST_PROJECT_REF')??'';
 const origins=['https://agrigeest.netlify.app','tauri://localhost','http://tauri.localhost','https://tauri.localhost','http://localhost','https://localhost','capacitor://localhost'];
-for(const portal of [env('AGRIGEST_OFFLINE_PORTAL'),env('AGRIGEST_OFFLINE_ADDITIONAL_PORTAL'),env('AGRIGEST_OFFLINE_BILLING_PORTAL')]){
+let extraPortals;try{extraPortals=parsePortalList(env('AGRIGEST_OFFLINE_EXTRA_PORTALS'));}catch{return async()=>Response.json({error:'OFFLINE_NOT_CONFIGURED'},{status:503});}
+for(const portal of [env('AGRIGEST_OFFLINE_PORTAL'),env('AGRIGEST_OFFLINE_ADDITIONAL_PORTAL'),env('AGRIGEST_OFFLINE_BILLING_PORTAL'),...extraPortals]){
 if(portal){try{const url=new URL(portal);if(url.protocol!=='https:'||!/^[a-f0-9]{24}--agrigeest\.netlify\.app$/.test(url.hostname)||url.pathname!=='/'||url.search||url.hash||url.username||url.password)throw Error();origins.push(url.origin);}catch{return async()=>Response.json({error:'OFFLINE_NOT_CONFIGURED'},{status:503,headers:{'Cache-Control':'no-store'}});}}}
 let handler;
 try{

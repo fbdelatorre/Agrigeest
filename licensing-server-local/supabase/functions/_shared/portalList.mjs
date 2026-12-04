@@ -1,0 +1,1 @@
+export function parsePortalList(value){if(value===undefined||value==='')return [];const list=JSON.parse(value);if(!Array.isArray(list)||list.length>10||list.some(v=>typeof v!=='string'))throw Error('INVALID_PORTAL_LIST');return list;}

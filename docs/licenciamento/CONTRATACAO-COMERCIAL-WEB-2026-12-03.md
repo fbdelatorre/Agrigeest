@@ -1,5 +1,7 @@
 # Contratação comercial em endereço separado — 03/12/2026
 
+Atualização posterior: [cancelamento respeitando o período pago e reativação sem cobrança dentro desse período](CANCELAMENTO-PERIODO-PAGO-2026-12-03.md). Essa atualização também registra o endereço mais recente da tela de planos; o endereço desta etapa permanece autorizado.
+
 A contratação foi liberada em https://6b11e5e55f8482b052af86de--agrigeest.netlify.app/pilot-plans. O site principal e a main não foram substituídos. Os aplicativos Android e Windows já entregues não foram recompilados nesta etapa; a nova tela pode ser acessada pelo navegador nesses dispositivos.
 
 ## Preços conferidos
