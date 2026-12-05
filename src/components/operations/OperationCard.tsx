@@ -11,7 +11,7 @@ import { useAppContext } from '../../context/AppContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { formatDateForDisplay } from '../../utils/dateHelpers';
 import { formatQuantity } from '../../utils/quantityFormat';
-import { calculateOperationCost, calculateCostPerHectare, areaInHectares, getEffectiveArea } from '../../utils/costCalculation';
+import { calculateOperationCost, calculateCostPerHectare, areaInHectares } from '../../utils/costCalculation';
 
 interface OperationCardProps {
   operation: Operation;
@@ -76,11 +76,11 @@ const OperationCard: React.FC<OperationCardProps> = ({
       return language === 'pt' ? 'Nenhum produto utilizado' : 'No products used';
     }
 
-    const hectares=areaInHectares(getEffectiveArea(operation,area),area?.unit??'hectare');
+    const hectaresPerAreaUnit=areaInHectares(1,area?.unit??'hectare');
     const doseFormat=new Intl.NumberFormat(language==='pt'?'pt-BR':'en-US',{maximumFractionDigits:6});
-    return operationProductSummary(operation.productsUsed,getProductById,hectares,language==='pt'?'Produto removido':'Removed product')
+    return operationProductSummary(operation.productsUsed,getProductById,hectaresPerAreaUnit,language==='pt'?'Produto removido':'Removed product')
       .map(item=>{
-        const dose=item.dosePerHa===null?(language==='pt'?'dose indisponível':'dose unavailable')
+        const dose=item.dosePerHa===null?(language==='pt'?'dose não informada':'dose not recorded')
           :`${doseFormat.format(item.dosePerHa)} ${item.unit}/ha`;
         return `${formatQuantity(item.quantity,language)} ${item.unit} (${dose}) ${language==='pt'?'de':'of'} ${item.name}`;
       }).join(', ');
