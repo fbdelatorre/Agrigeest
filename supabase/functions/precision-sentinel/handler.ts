@@ -5,7 +5,7 @@ const endpoint = 'https://sh.dataspace.copernicus.eu';
 const oauth = 'https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token';
 const cors = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type, x-application-name',
+  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type, x-application-name, x-agrigest-institution-id, x-supabase-api-version',
   'access-control-allow-methods': 'POST, OPTIONS',
 };
 const cache = new Map<string, { body: string; expires: number }>();
@@ -139,8 +139,14 @@ export async function handleSentinelRequest(request: Request) {
   const authorization = request.headers.get('authorization');
   if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) return json({ error: 'Faça login.' }, 401);
   try {
+    // Forward the selected farm as context; the authenticated database policies
+    // still decide whether this user may read its boundaries.
+    const institution = request.headers.get('x-agrigest-institution-id');
+    if (institution && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(institution))
+      throw new ServiceError(400, 'Selecione a fazenda novamente.');
     const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-      global: { headers: { Authorization: authorization } }, auth: { persistSession: false },
+      global: { headers: { Authorization: authorization,
+        ...(institution ? { 'x-agrigest-institution-id': institution } : {}) } }, auth: { persistSession: false },
     });
     const { data: { user }, error: authError } = await client.auth.getUser(authorization.slice(7));
     if (!user || authError) throw new ServiceError(401, 'Faça login novamente.');
