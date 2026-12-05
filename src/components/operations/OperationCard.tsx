@@ -1,3 +1,4 @@
+import {operationProductSummary} from '../../utils/operationProductSummary';
 import React from 'react';
 import { Operation, OperationType } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
@@ -10,7 +11,7 @@ import { useAppContext } from '../../context/AppContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { formatDateForDisplay } from '../../utils/dateHelpers';
 import { formatQuantity } from '../../utils/quantityFormat';
-import { calculateOperationCost, calculateCostPerHectare } from '../../utils/costCalculation';
+import { calculateOperationCost, calculateCostPerHectare, areaInHectares, getEffectiveArea } from '../../utils/costCalculation';
 
 interface OperationCardProps {
   operation: Operation;
@@ -23,7 +24,7 @@ const OperationCard: React.FC<OperationCardProps> = ({
   showAreaName = false,
   onDelete,
 }) => {
-  const { getAreaById, getProductById, getLotsByProductId } = useAppContext();
+  const { getAreaById, getProductById } = useAppContext();
   const { language } = useLanguage();
   const { isOnline } = useNetworkStatus();
   
@@ -75,32 +76,15 @@ const OperationCard: React.FC<OperationCardProps> = ({
       return language === 'pt' ? 'Nenhum produto utilizado' : 'No products used';
     }
 
-    return (operation.productsUsed || []).map(usage => {
-      const product = getProductById(usage.productId);
-      if (!product) return language === 'pt' ? 'Produto desconhecido' : 'Unknown product';
-
-      if (usage.lotAllocations && usage.lotAllocations.length > 0) {
-        const lotParts = usage.lotAllocations.map(alloc => {
-          if (alloc.lotId) {
-            const lot = getLotsByProductId(product.id).find(l => l.id === alloc.lotId);
-            const lotName = lot ? lot.lotNumber : (language === 'pt' ? 'Lote histórico indisponível' : 'Historical lot unavailable');
-            return `${lotName} (${formatQuantity(alloc.quantity, language)} ${product.unit})`;
-          }
-          return `${language === 'pt' ? 'Sem lote' : 'No lot'} (${formatQuantity(alloc.quantity, language)} ${product.unit})`;
-        }).join(', ');
-        return `${formatQuantity(usage.quantity, language)} ${product.unit} ${language === 'pt' ? 'de' : 'of'} ${product.name} — ${lotParts}`;
-      }
-
-      const lot = usage.lotId ? getLotsByProductId(product?.id || '').find(l => l.id === usage.lotId) : undefined;
-      const lotText = lot
-        ? ` ${language === 'pt' ? '(Lote' : '(Lot'} ${lot.lotNumber})`
-        : usage.lotId
-        ? ` (${language === 'pt' ? 'Lote histórico indisponível' : 'Historical lot unavailable'})`
-        : '';
-      return `${formatQuantity(usage.quantity, language)} ${product.unit} ${language === 'pt' ? 'de' : 'of'} ${product.name}${lotText}`;
-    }).join(', ');
+    const hectares=areaInHectares(getEffectiveArea(operation,area),area?.unit??'hectare');
+    const doseFormat=new Intl.NumberFormat(language==='pt'?'pt-BR':'en-US',{maximumFractionDigits:6});
+    return operationProductSummary(operation.productsUsed,getProductById,hectares,language==='pt'?'Produto removido':'Removed product')
+      .map(item=>{
+        const dose=item.dosePerHa===null?(language==='pt'?'dose indisponível':'dose unavailable')
+          :`${doseFormat.format(item.dosePerHa)} ${item.unit}/ha`;
+        return `${formatQuantity(item.quantity,language)} ${item.unit} (${dose}) ${language==='pt'?'de':'of'} ${item.name}`;
+      }).join(', ');
   };
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
