@@ -25,7 +25,7 @@ jobs:
       - name: Check client and licensing
         run: |
           node node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json
-          node --test tests/client-transition.test.mjs tests/commercial-client.test.mjs tests/device-approval.test.mjs tests/license-devices.test.mjs tests/offline-backend.test.mjs tests/offline-grant.test.mjs tests/member-removal.test.mjs tests/license-teams.test.mjs tests/writes.test.mjs tests/total-stock.test.mjs tests/operation-product-summary.test.mjs tests/precision-import-review.test.mjs tests/paid-period-resume.test.mjs tests/stop-unpaid-renewals.test.mjs tests/billing-portal.test.mjs tests/checkout.test.mjs tests/owner-purchases.test.mjs
+          node --test tests/client-transition.test.mjs tests/commercial-client.test.mjs tests/device-approval.test.mjs tests/license-devices.test.mjs tests/offline-backend.test.mjs tests/offline-grant.test.mjs tests/member-removal.test.mjs tests/license-teams.test.mjs tests/writes.test.mjs tests/total-stock.test.mjs tests/operation-product-summary.test.mjs tests/precision-import-review.test.mjs tests/sentinel-request.test.mjs tests/paid-period-resume.test.mjs tests/stop-unpaid-renewals.test.mjs tests/billing-portal.test.mjs tests/checkout.test.mjs tests/owner-purchases.test.mjs
       - run: rustup default stable-msvc
       - name: Prepare frontend and validate native SQLite
         run: |

@@ -1,7 +1,22 @@
 export type VegetationIndex = 'NDVI' | 'GNDVI';
+export type SatelliteProduct = VegetationIndex | 'RGB';
 export const cloudClasses = [3, 7, 8, 9, 10];
 export const invalidClasses = [0, 1, 3, 7, 8, 9, 10, 11];
 export const vegetationColors = ['#9d3a38', '#e5ac61', '#f2e3a2', '#a5cd83', '#236848'];
+
+// True colour: red, green and blue reflectance, with a fixed display gain.
+// Keep clouds visible; dataMask only hides pixels outside the observed field.
+export function trueColorEvalscript() {
+  return `//VERSION=3
+function setup() {
+  return {input:[{bands:["B04","B03","B02","dataMask"]}],output:{bands:4,sampleType:"UINT8"}};
+}
+function evaluatePixel(s) {
+  if (!s.dataMask) return [0,0,0,0];
+  const color = value => Math.max(0,Math.min(255,value*2.5*255));
+  return [color(s.B04),color(s.B03),color(s.B02),255];
+}`;
+}
 
 export function calculateIndex(nir: number, visible: number, scl: number, mask = 1) {
   return !mask || invalidClasses.includes(scl) || nir + visible <= 0 || nir < 0 || visible < 0

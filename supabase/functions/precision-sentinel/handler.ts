@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.75.0';
-import { acquisitions, countFieldPixels, daysBetween, evalscript, type VegetationIndex } from './processing.ts';
+import { acquisitions, countFieldPixels, daysBetween, evalscript, trueColorEvalscript, type SatelliteProduct } from './processing.ts';
 
 const endpoint = 'https://sh.dataspace.copernicus.eu';
 const oauth = 'https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token';
@@ -78,7 +78,7 @@ function pngData(data: ArrayBuffer) {
   return 'data:image/png;base64,' + btoa(binary);
 }
 
-async function inspect(bounds: Record<string, unknown>, time: string, clouds: number, index: VegetationIndex) {
+async function inspect(bounds: Record<string, unknown>, time: string, clouds: number, index: SatelliteProduct) {
   const day = time.slice(0, 10);
   const acquisitionsOnDay = await catalog(bounds.geometry as object, day, day, clouds);
   const scene = acquisitionsOnDay.dates.find(date => date.time === time);
@@ -100,6 +100,13 @@ async function inspect(bounds: Record<string, unknown>, time: string, clouds: nu
     data: [{ type: 'sentinel-2-l2a', dataFilter: { timeRange, maxCloudCoverage: clouds },
       processing: { upsampling: 'NEAREST', downsampling: 'NEAREST' } }],
   };
+  if (index === 'RGB') {
+    const image = await copernicus('/process/v1', { input, output: { width, height,
+      responses: [{ identifier: 'default', format: { type: 'image/png' } }] }, evalscript: trueColorEvalscript() }, 'image/png');
+    return { scene, index, resolution: 10, valid: null, covered: null, gridPixels: null,
+      validFieldPercent: null, cloudPercent: null, statistics: null,
+      imagery: { url: pngData(await image.arrayBuffer()), corners: bounds.corners } };
+  }
   const stats = await (await copernicus('/statistics/v1', { input, aggregation: {
     timeRange: aggregationRange, aggregationInterval: { of: 'P1D' }, resx: 10, resy: 10, evalscript: evalscript(index, false),
   }, calculations: { index: { histograms: { default: { nBins: 10 } } } } })).json();
@@ -160,7 +167,7 @@ export async function handleSentinelRequest(request: Request) {
     const { data: bounds, error } = await client.rpc('precision_satellite_bounds', { p_area: body.area });
     if (error) throw new ServiceError(502, 'Não foi possível recuperar o limite do talhão.');
     if (!bounds) throw new ServiceError(404, 'Talhão sem limite disponível.');
-    if (body.action === 'inspect' && (!['NDVI', 'GNDVI'].includes(body.index) || typeof body.time !== 'string' ||
+    if (body.action === 'inspect' && (!['NDVI', 'GNDVI', 'RGB'].includes(body.index) || typeof body.time !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(body.time) || !Number.isFinite(Date.parse(body.time))))
       throw new ServiceError(400, 'Confira a aquisição e o índice.');
     if (body.action === 'catalog' && (typeof body.from !== 'string' || typeof body.to !== 'string' ||

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {runInNewContext} from 'node:vm';
+import {trueColorEvalscript} from '../supabase/functions/precision-sentinel/processing.ts';
 
 // Run the actual Edge handler with an isolated auth/database boundary. No
 // credentials, farm records or Copernicus requests are used by these tests.
@@ -42,4 +44,39 @@ test('invalid farm and unauthenticated calls stop before database or satellite a
   const anonymous=await handleSentinelRequest(new Request('https://edge.test',{method:'POST',headers:{Origin:headers.Origin},body}));
   assert.equal(anonymous.status,401);
  }finally{delete globalThis.__sentinelTestClient;}
+});
+
+test('RGB renders visible bands in red/green/blue order and retains clouds',()=>{
+ const script=trueColorEvalscript();
+ const pixel=sample=>Array.from(runInNewContext(script+';evaluatePixel(sample)',{sample}));
+ const setup=runInNewContext(script+';setup()');
+ assert.deepEqual(Array.from(setup.input[0].bands),['B04','B03','B02','dataMask']);
+ assert.equal(setup.output.sampleType,'UINT8');
+ assert.deepEqual(pixel({B04:.2,B03:.1,B02:0,dataMask:1,SCL:9}),[127.5,63.75,0,255]);
+ assert.deepEqual(pixel({B04:2,B03:-1,B02:.4,dataMask:1}),[255,0,255,255]);
+ assert.deepEqual(pixel({B04:1,B03:1,B02:1,dataMask:0}),[0,0,0,0]);
+});
+
+test('RGB inspection requests a georeferenced PNG without vegetation statistics',async()=>{
+ const oldDeno=globalThis.Deno,oldFetch=globalThis.fetch;
+ globalThis.Deno={env:{get:()=> 'test-only'}};
+ const bounds={width:2,height:3,srid:32722,bbox:[0,0,20,30],geometry:{type:'Polygon',coordinates:[]},projected:{type:'Polygon',coordinates:[]},corners:[[0,1],[1,1],[1,0],[0,0]]};
+ globalThis.__sentinelTestClient=()=>({auth:{getUser:async()=>({data:{user:{id:'rgb-user'}},error:null})},rpc:async()=>({data:bounds,error:null})});
+ const calls=[];
+ globalThis.fetch=async(url,options)=>{
+  calls.push(String(url));
+  if(String(url).includes('openid-connect'))return Response.json({access_token:'fake-upstream-token',expires_in:60});
+  if(String(url).endsWith('/catalog/v1/search'))return Response.json({features:[{id:'scene',properties:{datetime:'2026-12-01T14:00:00.000Z','eo:cloud_cover':10}}]});
+  assert.ok(String(url).endsWith('/process/v1'));
+  const payload=JSON.parse(options.body);assert.equal(payload.output.width,2);assert.equal(payload.output.height,3);
+  assert.equal(payload.evalscript,trueColorEvalscript());assert.deepEqual(payload.input.bounds.geometry,bounds.projected);
+  return new Response(new Uint8Array([137,80,78,71]),{headers:{'Content-Type':'image/png'}});
+ };
+ try{
+  const response=await handleSentinelRequest(new Request('https://edge.test',{method:'POST',headers,body:JSON.stringify({action:'inspect',area,time:'2026-12-01T14:00:00.000Z',index:'RGB',clouds:20})}));
+  assert.equal(response.status,200);const result=await response.json();
+  assert.equal(result.index,'RGB');assert.equal(result.statistics,null);assert.equal(result.valid,null);
+  assert.equal(result.imagery.url,'data:image/png;base64,iVBORw==');assert.deepEqual(result.imagery.corners,bounds.corners);
+  assert.equal(calls.some(url=>url.includes('statistics')),false);
+ }finally{globalThis.Deno=oldDeno;globalThis.fetch=oldFetch;delete globalThis.__sentinelTestClient;}
 });
