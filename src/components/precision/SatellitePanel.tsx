@@ -49,7 +49,7 @@ function SatelliteQuery({area,fields,online,historyOnly=false,onSearch}:Props){
  async function openHistory(saved:Inspection){
   if(writing.current||!available)return;
   const cached=inspection.find(result=>result.index===saved.index&&result.scene.time===saved.scene.time&&result.imagery);
-  if(!cached&&!online){setMessage('Conecte-se para abrir a imagem deste índice. As estatísticas salvas continuam disponíveis abaixo.');return;}
+  if(!cached&&!online){setMessage(saved.index==='RGB'?'Conecte-se para abrir esta imagem RGB. O registro da consulta permanece salvo no histórico.':'Conecte-se para abrir a imagem deste índice. As estatísticas salvas continuam disponíveis abaixo.');return;}
   writing.current=true;setBusy(true);setMessage('');
   try{const result=cached??await requestSentinel<Inspection>({action:'inspect',area,time:saved.scene.time,index:saved.index,clouds:100});if(!mounted.current)return;setIndex(saved.index);setInspection([result]);setVisible(true);
    requestAnimationFrame(()=>mapPanel.current?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));
