@@ -16,6 +16,15 @@ test('different lab layouts retain method and unit from headings or a separate u
  assert.notEqual(labUnitGroup(rows[1]),labUnitGroup({...rows[1],unit:'mg/kg'}));
  assert.equal(dimensionlessLabParameter('pH'),true);assert.equal(dimensionlessLabParameter('Fósforo'),false);
 });
+test('Excel grouping and display rounding never reinterpret the numeric cell value',async()=>{
+ for(const bookType of ['xlsx','biff8']){
+  const book=utils.book_new(),sheet=utils.aoa_to_sheet([[],[],['Amostra','P (mg/kg)','K (mg/kg)'],['AG-01',1000,12.3456]]);
+  sheet.B4.z='#,##0';sheet.C4.z='0.00';utils.book_append_sheet(book,sheet,'Laudo');
+  const parsed=await readLabWorkbook(new File([write(book,{type:'array',bookType})],bookType==='xlsx'?'lab.xlsx':'lab.xls'));
+  assert.equal(parsed.rows[0].value,1000);assert.equal(parsed.rows[0].original_value,'1,000');assert.equal(parsed.rows[1].value,12.3456);assert.equal(parsed.rows[1].original_value,'12.35');
+  assert.match(parsed.rows[0].source,/linha 4/);
+ }
+});
 test('sample codes are matched only when unique and never by a coincident name or field',()=>{
  const a={id:'a',code:'AG-1',lab_code:'REF',label:'Primeira',area_id:'field1'},b={id:'b',code:'AG-2',lab_code:'REF',label:'Segunda',area_id:'field2'};
  const index=labSampleIndex([a,b]);assert.equal(index.unique.get('AG-1').id,'a');assert.equal(index.unique.has('REF'),false);assert.equal(index.ambiguous.has('REF'),true);

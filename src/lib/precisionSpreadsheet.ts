@@ -74,7 +74,7 @@ async function readXlsx(data:ArrayBuffer){
  return readFormattedWorkbook(data);
 }
 
-export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
+export function parseLabSheet(rows: string[][], sheet: string, numericValues?:Map<string,number>): LabRow[] {
   const aliases = {
     code: /^(?:(?:codigo|cod\.?|id)\s*(?:da\s*)?amostra|amostra|sample(?: id| code| number)?|codigo|identificacao(?: da amostra)?|referencia da amostra|n[º°o.]?\s*(?:da\s*)?amostra)$/,
     parameter: /^(parametro|analito|elemento|parameter|analyte|nutriente|organismo|especie|genero|determinacao|ensaio)$/,
@@ -98,9 +98,13 @@ export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
     const source = sheet + ': linha ' + (headerIndex + index + 2);
     const result = (label: string, original: string, unit: string, method: string, material: string, column?: number): LabRow => {
       const parameter = names.get(normalize(label)) ?? label.trim();
+      const raw=numericValues?.get(`${headerIndex+index+1}:${column??valueIndex}`);
+      const percent=original.trim().endsWith('%');
+      const parsed=percent?(!unit||unit==='%'?raw===undefined?labNumber(original.trim().slice(0,-1)):raw*100:null):raw??labNumber(original);
+      const value=parsed!==null&&Number.isFinite(parsed)&&Math.abs(parsed)<=1e12?parsed:null;
       return {
         reported_code: reportedCode, parameter, ...(parameter !== label.trim() ? { original_parameter: label.trim() } : {}),
-        original_value:original,value:original.trim().endsWith('%')&&(!unit||unit==='%')?labNumber(original.trim().slice(0,-1)):labNumber(original),unit:original.trim().endsWith('%')&&!unit?'%':unit,method,material,
+        original_value:original,value,unit:percent&&!unit?'%':unit,method,material,
         source: column === undefined ? source : `${source}, coluna ${column + 1}`,
       };
     };
@@ -124,11 +128,11 @@ export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
 export async function readLabWorkbook(file: File) {
   if (file.size < 1 || file.size > 2000000) throw new Error('Selecione um laudo de até 2 MB.');
   const data = await file.arrayBuffer();
-  const sheets = /\.xlsx$/i.test(file.name) ? await readXlsx(data)
+  const sheets: {name:string;rows:string[][];numericValues?:Map<string,number>}[] = /\.xlsx$/i.test(file.name) ? await readXlsx(data)
     : /\.xls$/i.test(file.name) ? await readLegacyXls(data)
     : /\.csv$/i.test(file.name) ? [{ name: 'CSV', rows: readCsv(new TextDecoder().decode(data)) }]
       : (() => { throw new Error('Selecione Excel XLS, XLSX ou CSV.'); })();
-  const rows = sheets.flatMap(sheet => parseLabSheet(sheet.rows, sheet.name));
+  const rows = sheets.flatMap(sheet => parseLabSheet(sheet.rows, sheet.name,sheet.numericValues));
   if (!rows.length) throw new Error('Nenhum resultado reconhecido. Use um cabeçalho com Amostra e colunas de parâmetros, ou Amostra, Parâmetro e Resultado.');
   if (rows.length > 2000) throw new Error('O laudo contém mais de 2.000 resultados. Divida o arquivo.');
   let binary = '';
@@ -155,8 +159,14 @@ async function readFormattedWorkbook(data:ArrayBuffer){
     if (!sheet['!ref']) return { name, rows: [] };
     const range = utils.decode_range(sheet['!ref']);
     if (range.e.r >= 10000 || range.e.c >= 300) throw new Error('A aba ultrapassa o limite de 10.000 linhas ou 300 colunas.');
-    cells += (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1);
+    cells += (range.e.r + 1) * (range.e.c + 1);
     if (cells > 400000) throw new Error('O arquivo XLS ultrapassa o limite de 400.000 células.');
-    return { name, rows: utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: '' }) };
+    const rows=utils.sheet_to_json<string[]>(sheet,{header:1,raw:false,defval:'',range:{s:{r:0,c:0},e:range.e},blankrows:true});
+    const numericValues=new Map<string,number>();
+    for(let row=0;row<=range.e.r;row++)for(let column=0;column<=range.e.c;column++){
+      const cell=sheet[utils.encode_cell({r:row,c:column})];
+      if(cell?.t==='n'&&typeof cell.v==='number')numericValues.set(row+':'+column,cell.v);
+    }
+    return {name,rows,numericValues};
   });
 }

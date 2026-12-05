@@ -12,7 +12,7 @@ O aplicativo já importa XLS, XLSX e CSV diretamente, usando JavaScript/TypeScri
 
 O vínculo seguro usa o código registrado da amostra. O talhão e a safra vêm dessa coleta, não de uma inferência pelo nome do arquivo. Referências não encontradas ou ambíguas exigem escolha explícita. O arquivo original é preservado pelo importador existente no servidor.
 
-A leitura de Excel passou a respeitar a formatação das células: referências com zeros à esquerda e percentuais não devem perder sua representação ou mudar de escala. Há suporte a formatos comuns com parâmetros em colunas ou em linhas, unidades nos cabeçalhos ou em uma linha separada, além de métodos conhecidos como CaCl2 e Mehlich.
+A leitura de Excel preserva referências com zeros à esquerda, percentuais e o número da célula sem confundir separadores de milhar com casas decimais. O texto exibido no laudo permanece como valor original; se ele diferir do número importado por formatação ou arredondamento do Excel, a revisão mostra esse número. Há suporte a formatos comuns com parâmetros em colunas ou em linhas, unidades nos cabeçalhos ou em uma linha separada, além de métodos conhecidos como CaCl2 e Mehlich.
 
 Unidades e métodos de laboratórios diferentes permanecem separados. Não há conversão automática entre mg/kg e mg/dm³, nem entre cmolc/dm³ e mmolc/dm³. Unidades ausentes precisam ser preenchidas (pH pode ser adimensional); unidades não reconhecidas exigem conferência explícita. Nomes de parâmetros podem receber sugestões opcionais de IA, mas ela não escolhe amostra, talhão, valor ou unidade. Nenhuma consulta de IA ocorre automaticamente.
 
@@ -26,6 +26,6 @@ Para validar a rotina com os laboratórios utilizados pelo produtor, são necess
 
 ## Verificação e restauração
 
-114 testes automatizados, incluindo a leitura de Excel, unidades, percentuais, métodos, referências e isolamento, foram aprovados. As seis abas foram verificadas em computador/celular com serviços simulados, inclusive histórico de satélite e importação sem IA. A renderização da imagem colorida foi conferida no mapa real com raster de teste.
+Os testes automatizados de leitura de Excel, unidades, percentuais, métodos, referências, agrupamento de milhares e isolamento foram aprovados. As seis abas foram verificadas em computador/celular com serviços simulados, inclusive histórico de satélite e importação sem IA. A renderização da imagem colorida foi conferida no mapa real com raster de teste.
 
-Não há migração de banco nesta alteração. Ponto de código anterior: `agrigest-antes-visual-precisao-2026-12-05`. Pacotes preparados como 0.2.6, mantendo identificadores e certificado de atualização Android.
+Não há migração de banco nesta alteração. Ponto de código anterior: `agrigest-antes-visual-precisao-2026-12-05`. Pacotes preparados como 0.2.7, mantendo identificadores e certificado de atualização Android.

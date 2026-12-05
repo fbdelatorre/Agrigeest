@@ -3,7 +3,7 @@ import Input from '../ui/Input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Area } from '../../types';
 import { listLabResults, precisionClient, type LabResult } from '../../lib/precisionData';
-import { knownLabUnit, readLabWorkbook, standardLabParameters, type LabRow } from '../../lib/precisionSpreadsheet';
+import { labNumber,knownLabUnit, readLabWorkbook, standardLabParameters, type LabRow } from '../../lib/precisionSpreadsheet';
 import { supabase } from '../../lib/supabase';
 import { sampleTypes, type Sample } from '../../lib/precisionTypes';
 import Button from '../ui/Button';
@@ -153,7 +153,7 @@ export default function LabImport({ samples, areas, online, onImported }: {
                   onClick={() => setOverrides(previous => ({ ...previous, [original.parameter]: suggested[original.parameter] }))}>Aceitar {suggested[original.parameter]}</button>}
                 <small>{row.source}</small>
               </td>
-              <td className="p-2" data-label="Resultado original">{row.original_value || '—'}</td>
+              <td className="p-2" data-label="Resultado original">{row.original_value || '—'}{row.value!==null&&row.value!==labNumber(row.original_value.replace(/%$/,''))&&<small className="mt-1 block text-brand-700">Valor numérico a importar: {row.value.toLocaleString('pt-BR',{maximumFractionDigits:12})}</small>}</td>
               <td className="p-2" data-label="Unidade e método"><Input aria-label={'Unidade da linha '+(index+1)} value={unitOverrides[unitGroup]??original.unit} maxLength={100} list="precision-lab-units" placeholder={dimensionlessLabParameter(row.parameter)?'Sem unidade (pH)':'Informe a unidade do laudo'} onChange={event=>{setUnitOverrides(previous=>({...previous,[unitGroup]:event.target.value}));setConfirmedUnits(previous=>{const next=new Set(previous);next.delete(unitGroup);return next;});}}/>
                 {!unitReady&&<span className="text-xs text-amber-700">Confira a unidade no laudo. Os valores não são convertidos.</span>}
                 {!!row.unit&&!knownLabUnit(row.unit)&&<label className="mt-2 block text-xs"><input type="checkbox" className="mr-1" checked={confirmedUnits.has(unitGroup)} onChange={event=>{const checked=event.target.checked;setConfirmedUnits(previous=>{const next=new Set(previous);if(checked)next.add(unitGroup);else next.delete(unitGroup);return next;});}}/>Conferi esta unidade no laudo</label>}
