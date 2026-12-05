@@ -134,7 +134,7 @@ export default function SampleForm({ fields, zones, initialArea, onSaved }: { fi
     }
   }
 
-  return <form onSubmit={save} className="space-y-4 rounded-lg border bg-white p-4">
+  return <form onSubmit={save} className="precision-panel space-y-4">
     <h2 className="text-lg font-semibold">Nova coleta</h2>
     <div className="flex flex-wrap gap-2">
       <Button type="button" leftIcon={<Crosshair size={18} />} disabled={gpsBusy} onClick={useGps}>{gpsBusy ? 'Localizando…' : 'Usar meu GPS'}</Button>

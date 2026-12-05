@@ -77,8 +77,8 @@ export default function ZoneEditor({ institutionId, area, season, fields, zones,
     } finally { writing.current = false; setBusy(false); }
   }
 
-  return <section className="space-y-3 rounded-lg border bg-white p-4">
-    <h2 className="font-semibold">Zonas de amostragem</h2>
+  return <section className="precision-panel space-y-4">
+    <h2 className="precision-section-title">Desenhar ou editar uma zona</h2>
     {!field ? <p className="text-sm">Selecione um talhão com limite cadastrado.</p> : <>
       {!online && <p className="text-sm">Conecte-se para salvar ou editar zonas.</p>}
       <Select label="Zona para editar" value={selected} disabled={busy} onChange={event => edit(event.target.value)}

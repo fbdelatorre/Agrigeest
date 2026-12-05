@@ -66,58 +66,20 @@ function readCsv(text: string) {
   return rows;
 }
 
-const xml = (text: string) => {
-  const parsed = new DOMParser().parseFromString(text, 'text/xml');
-  if (parsed.getElementsByTagName('parsererror').length) throw new Error('Planilha XLSX inválida.');
-  return parsed;
-};
-
-async function readXlsx(data: ArrayBuffer) {
-  const { default: JSZip } = await import('jszip');
-  const zip = await JSZip.loadAsync(data);
-  const paths = Object.values(zip.files).filter(file => !file.dir);
-  const total = paths.reduce((sum, file) => sum + ((file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? Infinity), 0);
-  if (paths.length > 250 || total > 24000000) throw new Error('A planilha expandida ultrapassa o limite de leitura.');
-  const workbook = zip.file('xl/workbook.xml');
-  const links = zip.file('xl/_rels/workbook.xml.rels');
-  if (!workbook || !links) throw new Error('Arquivo XLSX incompleto.');
-  const sheets = xml(await workbook.async('string')).getElementsByTagName('sheet');
-  const relations = xml(await links.async('string')).getElementsByTagName('Relationship');
-  const dictionary = zip.file('xl/sharedStrings.xml');
-  const strings = dictionary ? Array.from(xml(await dictionary.async('string')).getElementsByTagName('si'),
-    element => Array.from(element.getElementsByTagName('t'), part => part.textContent ?? '').join('')) : [];
-  const result: { name: string; rows: string[][] }[] = [];
-  for (const sheet of Array.from(sheets).slice(0, 40)) {
-    const href = Array.from(relations).find(relation => relation.getAttribute('Id') === sheet.getAttribute('r:id'))?.getAttribute('Target');
-    if (!href) continue;
-    const file = zip.file(href.startsWith('/') ? href.slice(1) : 'xl/' + href);
-    if (!file) continue;
-    const elements = xml(await file.async('string')).getElementsByTagName('row');
-    if (elements.length > 10000) throw new Error('Há mais de 10.000 linhas em uma aba.');
-    const rows = Array.from(elements, element => {
-      const cells: string[] = [];
-      for (const cell of Array.from(element.getElementsByTagName('c'))) {
-        const address = cell.getAttribute('r')?.match(/^[A-Z]+/)?.[0];
-        const index = address ? [...address].reduce((value, char) => value * 26 + char.charCodeAt(0) - 64, 0) - 1 : cells.length;
-        if (index < 0 || index >= 300) continue;
-        const value = cell.getElementsByTagName('v')[0]?.textContent ?? '';
-        const kind = cell.getAttribute('t');
-        cells[index] = kind === 's' ? strings[Number(value)] ?? '' : kind === 'inlineStr'
-          ? Array.from(cell.getElementsByTagName('t'), part => part.textContent ?? '').join('') : value;
-      }
-      return cells;
-    });
-    result.push({ name: sheet.getAttribute('name') ?? 'Aba', rows });
-  }
-  return result;
+async function readXlsx(data:ArrayBuffer){
+ const {default:JSZip}=await import('jszip');const zip=await JSZip.loadAsync(data),paths=Object.values(zip.files).filter(file=>!file.dir);
+ const total=paths.reduce((sum,file)=>sum+((file as unknown as{_data?:{uncompressedSize?:number}})._data?.uncompressedSize??Infinity),0);
+ if(paths.length>250||total>24000000)throw new Error('A planilha expandida ultrapassa o limite de leitura.');
+ if(!zip.file('xl/workbook.xml')||!zip.file('xl/_rels/workbook.xml.rels'))throw new Error('Arquivo XLSX incompleto.');
+ return readFormattedWorkbook(data);
 }
 
 export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
   const aliases = {
-    code: /^(?:(?:codigo|id)\s*(?:da\s*)?amostra|amostra|sample(?: id| code)?|codigo|identificacao(?: da amostra)?)$/,
-    parameter: /^(parametro|analito|elemento|parameter|nutriente|organismo|especie|genero)$/,
-    value: /^(valor|resultado|value|populacao)$/,
-    unit: /^(unidade|unit)$/,
+    code: /^(?:(?:codigo|cod\.?|id)\s*(?:da\s*)?amostra|amostra|sample(?: id| code| number)?|codigo|identificacao(?: da amostra)?|referencia da amostra|n[º°o.]?\s*(?:da\s*)?amostra)$/,
+    parameter: /^(parametro|analito|elemento|parameter|analyte|nutriente|organismo|especie|genero|determinacao|ensaio)$/,
+    value: /^(valor|resultado|result|value|populacao|teor|concentracao|concentration)$/,
+    unit: /^(unidade|unit|units)$/,
     method: /^(metodo|method|extrator)$/,
     material: /^(material|matriz|material analisado)$/,
   };
@@ -127,7 +89,10 @@ export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
   const column = (key: keyof typeof aliases) => header.findIndex(value => aliases[key].test(normalize(value ?? '')));
   const codeIndex = column('code'), parameterIndex = column('parameter'), valueIndex = column('value');
   const unitIndex = column('unit'), methodIndex = column('method'), materialIndex = column('material');
+  const knownMethod=(value:string)=>/^(?:cacl2|h2o|kcl|agua|water|mehlich[ -]?[123]|resina|icp(?:-oes|-ms)?)$/i.test(normalize(value));
+  const firstRow=rows[headerIndex+1]??[],unitRow=(!firstRow[codeIndex]?.trim()||normalize(firstRow[codeIndex])==='unidade')&&firstRow.some(value=>knownLabUnit(value??'')||knownMethod(value??''))?firstRow:null;
   return rows.slice(headerIndex + 1).flatMap((row, index) => {
+    if(index===0&&unitRow)return[];
     const reportedCode = row[codeIndex]?.trim();
     if (!reportedCode) return [];
     const source = sheet + ': linha ' + (headerIndex + index + 2);
@@ -135,7 +100,7 @@ export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
       const parameter = names.get(normalize(label)) ?? label.trim();
       return {
         reported_code: reportedCode, parameter, ...(parameter !== label.trim() ? { original_parameter: label.trim() } : {}),
-        original_value: original, value: labNumber(original), unit, method, material,
+        original_value:original,value:original.trim().endsWith('%')&&(!unit||unit==='%')?labNumber(original.trim().slice(0,-1)):labNumber(original),unit:original.trim().endsWith('%')&&!unit?'%':unit,method,material,
         source: column === undefined ? source : `${source}, coluna ${column + 1}`,
       };
     };
@@ -145,9 +110,13 @@ export function parseLabSheet(rows: string[][], sheet: string): LabRow[] {
     }
     return header.flatMap((heading, i) => {
       if (!heading || i === codeIndex || i === unitIndex || i === methodIndex || i === materialIndex || !row[i]?.trim() ||
-        /^(talhao|fazenda|data|profundidade|observacoes?|identificador|status|cultura|laboratorio)$/i.test(normalize(heading))) return [];
-      const unitInHeading = heading.match(/^(.*?)\s*[([]([^\])]+)[\])]\s*$/);
-      return [result(unitInHeading?.[1] ?? heading, row[i], unitInHeading?.[2] ?? row[unitIndex] ?? '', row[methodIndex] ?? '', row[materialIndex] ?? '', i)];
+        /^(talhao|area|fazenda|data(?: da coleta| de coleta)?|safra|profundidade|observacoes?|identificador|status|cultura|laboratorio)$/i.test(normalize(heading))) return [];
+      const parts=[...heading.matchAll(/[([]([^\])]+)[\])]/g)];
+      const unitPart=parts.find(part=>knownLabUnit(part[1])),methodPart=parts.find(part=>knownMethod(part[1]));
+      const unclassified=parts.length===1&&!unitPart&&!methodPart?parts[0]:undefined;
+      const label=heading.replace(/[([]([^\])]+)[\])]/g,'').trim();
+      const subheading=unitRow?.[i]??'';
+      return [result(label||heading,row[i],unitPart?.[1]??unclassified?.[1]??(knownLabUnit(subheading)?subheading:row[unitIndex]??''),methodPart?.[1]??(knownMethod(subheading)?subheading:row[methodIndex]??''),row[materialIndex]??'',i)];
     });
   });
 }
@@ -171,6 +140,12 @@ export async function readLabWorkbook(file: File) {
 async function readLegacyXls(data: ArrayBuffer) {
   const magic = [208, 207, 17, 224, 161, 177, 26, 225];
   if (!magic.every((byte, index) => new Uint8Array(data)[index] === byte)) throw new Error('Arquivo XLS inválido ou formato Excel antigo sem contêiner OLE.');
+  return readFormattedWorkbook(data);
+}
+
+// Preserve Excel display formats (sample references such as 0007, percent cells,
+// decimals). Reading cached values never evaluates spreadsheet formulas/macros.
+async function readFormattedWorkbook(data:ArrayBuffer){
   const { read, utils } = await import('xlsx');
   const workbook = read(data, { type: 'array', sheetRows: 10001, cellHTML: false, cellFormula: false, cellStyles: false });
   if (workbook.SheetNames.length > 40) throw new Error('O arquivo ultrapassa 40 abas.');
