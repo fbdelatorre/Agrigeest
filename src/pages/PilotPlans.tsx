@@ -4,7 +4,8 @@ import {licensingRuntime} from '../features/licensing/clientRuntime';
 import {useCallback,useEffect,useRef,useState} from 'react';import {Link} from 'react-router-dom';import type {SupabaseClient} from '@supabase/supabase-js';
 import OwnerPlanPortal from '../features/licensing/OwnerPlanPortal';
 import PaidCompanySetup from '../features/licensing/PaidCompanySetup';
-import {ReleaseNotice,EvaluationCompanySetup} from '../features/licensing/ReleasePolicy';
+import {EvaluationCompanySetup} from '../features/licensing/ReleasePolicy';
+import {ReleaseNotice} from '../features/licensing/ReleaseNotice';
 import {supabase} from '../lib/supabase';import {useAuth} from '../hooks/useAuth';import {requestKey} from '../lib/businessWrites';import {pilotPlanProblem,pilotPlanStatus,type PilotPlan} from '../features/licensing/pilotPlans';
 export default function PilotPlans(){
  const {session,loading}=useAuth(),[plans,setPlans]=useState<PilotPlan[]>([]),[accountId,setAccountId]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[failed,setFailed]=useState(false);const generation=useRef(0),lock=useRef(false);

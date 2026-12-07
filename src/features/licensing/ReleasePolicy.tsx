@@ -1,8 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {supabase,licensedApplication} from '../../lib/supabase';
-import {useAuth} from '../../hooks/useAuth';
 import {requestKey} from '../../lib/businessWrites';
 export type ReleaseStatus={mode:'beta'|'commercial';version:string;commercial_started_at:string|null;trial_available:boolean};
 export function useReleaseStatus(client:SupabaseClient,enabled=true){
@@ -10,13 +7,6 @@ export function useReleaseStatus(client:SupabaseClient,enabled=true){
  const refresh=useCallback(async()=>{if(!enabled)return;const r=await client.schema('licensing').rpc('release_status');if(r.error||!['beta','commercial'].includes(r.data?.mode)){setFailed(true);return;}setStatus(r.data);setFailed(false);},[client,enabled]);
  useEffect(()=>{let live=true;const read=()=>{if(live)void refresh();};read();window.addEventListener('focus',read);window.addEventListener('agrigest-release-refresh',read);const timer=setInterval(read,60000);return()=>{live=false;clearInterval(timer);window.removeEventListener('focus',read);window.removeEventListener('agrigest-release-refresh',read);};},[refresh]);
  return {status,failed,refresh};
-}
-export function ReleaseNotice(){
- const {session}=useAuth(),{status}=useReleaseStatus(supabase as unknown as SupabaseClient,licensedApplication&&!!session);
- if(!status)return null;
- return <aside role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-brand-900" data-release-notice>
-  {status.mode==='beta'?<><strong>Versão beta · uso gratuito</strong><p>Estamos em testes com usuários reais. Novas contratações e cobranças estão desativadas durante o beta. O encerramento será informado aqui.</p></>:status.commercial_started_at?<><strong>O período beta terminou · versão comercial</strong><p>O titular deve acessar <Link className="underline font-semibold" to="/pilot-plans">Planos e licenças</Link> para conferir o plano e realizar o pagamento. Cortesias, testes ainda válidos e períodos já pagos são respeitados. Não há nova contratação automática.</p></>:null}
- </aside>;
 }
 export function EvaluationCompanySetup({client,onChange}:{client:SupabaseClient;onChange:()=>Promise<void>}){
  const {status,failed,refresh}=useReleaseStatus(client),[name,setName]=useState(''),[kind,setKind]=useState('farm'),[trial,setTrial]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');

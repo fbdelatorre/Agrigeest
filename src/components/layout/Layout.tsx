@@ -13,7 +13,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useLegacyOfflineData } from '../../hooks/useLegacyOfflineData';
 import JoinInstitution from '../auth/JoinInstitution';
 import {OperationalPilotNotices,usePilotAccess} from '../../features/licensing/OperationalPilotGate';
-import {ReleaseNotice} from '../../features/licensing/ReleasePolicy';
+import {ReleaseNotice} from '../../features/licensing/ReleaseNotice';
 
 const Layout: React.FC = () => {
   const navigate = useNavigate();
