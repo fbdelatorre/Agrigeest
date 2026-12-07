@@ -8,7 +8,7 @@ import OwnerDevices from './OwnerDevices';
 import WorkspacePortal from './WorkspacePortal';
 import IncomingInviteNotice from './IncomingInviteNotice';
 import PlanPriceAvailability from './PlanPriceAvailability';
-import {useReleaseStatus} from './ReleasePolicy';
+import {useReleaseStatus} from './releaseStatus';
 import CompanyPlanPurchase from './CompanyPlanPurchase';
 type License={id:string;label:string;kind:string;period:string;status:string;extras:number;amount_minor:number;valid_until:string|null;test_mode:boolean;institution_id:string|null;complimentary:boolean;cancel_at_period_end?:boolean;payment_method?:string};
 type Checkout={id:string;license_id:string;state:string;url:string|null};

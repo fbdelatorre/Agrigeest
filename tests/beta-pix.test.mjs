@@ -1,6 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createAsaasClient} from '../licensing-server-local/supabase/functions/_shared/asaas.mjs';
 import {createReconciler} from '../licensing-server-local/supabase/functions/_shared/reconcile.mjs';
+import {build} from 'esbuild';
+test('the separate license manager does not load the agricultural app connection',async()=>{
+ const bundle=await build({entryPoints:['licensing-manager/src/main.tsx'],bundle:true,write:false,metafile:true,format:'esm',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify({VITE_LICENSING_COMMERCIAL:'true',VITE_LICENSING_URL:'https://aaaaaaaaaaaaaaaaaaaa.supabase.co',VITE_LICENSING_PROJECT_REF:'aaaaaaaaaaaaaaaaaaaa',VITE_LICENSING_ENVIRONMENT:'production',VITE_LICENSING_PUBLIC_KEY:'sb_publishable_fixture'})}});
+ assert.equal(Object.keys(bundle.metafile.inputs).some(path=>path.replaceAll('\\','/').endsWith('src/lib/supabase.ts')),false);
+});
 test('Pix checkout pays one period without a recurring card subscription',async()=>{
  let payload;const client=createAsaasClient({apiKey:'fictitious',fetchImpl:async(_url,args)=>{payload=JSON.parse(args.body);return Response.json({id:'checkout_pix_test'});}});
  await client.createRecurringCheckout({licenseId:'license',requestId:'request',label:'Fazenda de teste',period:'monthly',amountMinor:1234,nextDueDate:'2026-12-07',paymentMethod:'PIX'});

@@ -2,7 +2,7 @@ import {Link} from 'react-router-dom';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabase,licensedApplication} from '../../lib/supabase';
 import {useAuth} from '../../hooks/useAuth';
-import {useReleaseStatus} from './ReleasePolicy';
+import {useReleaseStatus} from './releaseStatus';
 export function ReleaseNotice(){
  const {session}=useAuth(),{status}=useReleaseStatus(supabase as unknown as SupabaseClient,licensedApplication&&!!session);
  if(!status||status.mode==='commercial'&&!status.commercial_started_at)return null;
