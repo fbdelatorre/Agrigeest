@@ -29,7 +29,7 @@ export function createCheckoutHandler({environment='sandbox',enableProduction=fa
   if(claimed.environment!==environment)return reply(503,{error:'CHECKOUT_NOT_CONFIGURED'});
   try{
    const nextDueDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-   const created=await provider.createRecurringCheckout({licenseId:claimed.license_id,requestId:claimed.request_id,label:claimed.label,period:claimed.period,amountMinor:Number(claimed.amount_minor),nextDueDate});
+   const created=await provider.createRecurringCheckout({licenseId:claimed.license_id,requestId:claimed.request_id,label:claimed.label,period:claimed.period,amountMinor:Number(claimed.amount_minor),nextDueDate,paymentMethod:claimed.payment_method??'CREDIT_CARD'});
    const saved=await finish(actor,body.request_id,created.id);
    if(saved.state!=='ready'||!saved.url){if(provider.cancelCheckout)try{await provider.cancelCheckout(created.id);}catch{ /* revisão manual; nunca repetir criação */ }return reply(409,{error:'CHECKOUT_REQUIRES_REVIEW'});}
    return reply(200,{...saved,confirmed:false});

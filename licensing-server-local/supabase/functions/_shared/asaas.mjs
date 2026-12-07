@@ -23,19 +23,20 @@ export function createAsaasClient({environment='sandbox',apiKey,enableProduction
   const text=await response.text();return text?JSON.parse(text):null;
  };
  return {
-  async createRecurringCheckout({licenseId,requestId,label,period,amountMinor,nextDueDate}){
+  async createRecurringCheckout({licenseId,requestId,label,period,amountMinor,nextDueDate,paymentMethod='CREDIT_CARD'}){
    if(environment==='production'&&callbackBaseUrl===undefined)throw Error('PRODUCTION_CALLBACK_REQUIRED');
    if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||amountMinor>1000000000)throw Error('INVALID_AMOUNT');
    if(!['monthly','annual'].includes(period))throw Error('INVALID_PERIOD');
+   if(!['PIX','CREDIT_CARD'].includes(paymentMethod))throw Error('INVALID_PAYMENT_METHOD');
    if(typeof label!=='string'||!label.trim()||label.length>150)throw Error('INVALID_LABEL');
    let checkoutName='';for(const character of label.trim()){if(checkoutName.length+character.length>30)break;checkoutName+=character;}
    if(!/^\d{4}-\d{2}-\d{2}$/.test(nextDueDate??''))throw Error('INVALID_DUE_DATE');
    const response=await request('POST','/checkouts',{
-    billingTypes:['CREDIT_CARD'],chargeTypes:['RECURRENT'],minutesToExpire:60,
+    billingTypes:[paymentMethod],chargeTypes:[paymentMethod==='PIX'?'DETACHED':'RECURRENT'],minutesToExpire:60,
     externalReference:id(licenseId)+':'+id(requestId),
     callback:{successUrl:callback+'?payment=processing',cancelUrl:callback+'?payment=cancelled',expiredUrl:callback+'?payment=expired'},
     items:[{name:checkoutName,description:'Licença '+(period==='annual'?'anual':'mensal')+' do AgriGest',quantity:1,value:amountMinor/100}],
-    subscription:{cycle:period==='annual'?'YEARLY':'MONTHLY',nextDueDate},
+    ...(paymentMethod==='PIX'?{}:{subscription:{cycle:period==='annual'?'YEARLY':'MONTHLY',nextDueDate}}),
    });
    const checkoutId=id(response.id),origin=environment==='sandbox'?'https://sandbox.asaas.com':'https://asaas.com';
    return {id:checkoutId,url:origin+'/checkoutSession/show?id='+encodeURIComponent(checkoutId),confirmed:false};

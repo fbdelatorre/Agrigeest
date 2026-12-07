@@ -13,6 +13,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useLegacyOfflineData } from '../../hooks/useLegacyOfflineData';
 import JoinInstitution from '../auth/JoinInstitution';
 import {OperationalPilotNotices,usePilotAccess} from '../../features/licensing/OperationalPilotGate';
+import {ReleaseNotice} from '../../features/licensing/ReleasePolicy';
 
 const Layout: React.FC = () => {
   const navigate = useNavigate();
@@ -113,6 +114,7 @@ const Layout: React.FC = () => {
           <div className="max-w-[1600px] mx-auto">
             {applicationReview&&<aside role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">HOMOLOGAÇÃO DO APLICATIVO · SOMENTE CONSULTA. Salvamentos e sincronização de pendências bloqueados. Para lançar dados, use o aplicativo habitual.</aside>}
             <OperationalPilotNotices/>
+            {licensedApplication&&<ReleaseNotice/>}
             {!isOnline && (
               <div className="mb-4 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-center gap-2">
                 <WifiOff size={18} className="text-amber-600 flex-shrink-0" />
