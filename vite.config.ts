@@ -10,7 +10,10 @@ export default defineConfig(({ mode }) => {
     react(),
     mode !== 'native' && VitePWA({
       filename: 'service-worker.js',
+      strategies: 'injectManifest',
+      srcDir: 'src',
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['icons/icon-180.png'],
       manifest: {
         id: '/',
@@ -28,9 +31,7 @@ export default defineConfig(({ mode }) => {
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
       },
-      workbox: {
-        cleanupOutdatedCaches: true,
-        navigateFallback: 'index.html',
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,woff2}'],
         globIgnores: ['**/sw.js'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
