@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SamplingZone, SamplingZoneInput } from '../../lib/precisionData';
-import { precisionClient } from '../../lib/precisionData';
+import { insertBusinessRecord, mutateBusinessRecord } from '../../lib/businessWrites';
 import { locateSample, type SamplePoint } from '../../utils/farmMap/sampleLocation';
 import PrecisionMap, { type MapField, type MapZone } from '../farmMap/PrecisionMap';
 import Button from '../ui/Button';
@@ -59,12 +59,9 @@ export default function ZoneEditor({ institutionId, area, season, fields, zones,
     writing.current = true;
     setBusy(true); setMessage('');
     try {
-      const query = current
-        ? precisionClient.from('precision_zones').update(fieldsToSave).eq('id', current.id).eq('updated_at', editingVersion.current ?? current.updated_at)
-        : precisionClient.from('precision_zones').insert({ ...fieldsToSave, institution_id: institutionId, area_id: area, season_id: season || null });
-      const { data, error } = await query.select('id,updated_at').maybeSingle();
-      if (error) throw error;
-      if (!data) { setMessage('Outra pessoa alterou esta zona. Recarregue para conferir a versão atual.'); onSaved(); return; }
+      const data = current
+        ? await mutateBusinessRecord<SamplingZone>('precision_zones', {id: current.id, updated_at: editingVersion.current ?? current.updated_at}, 'update', fieldsToSave)
+        : (await insertBusinessRecord<SamplingZone>('precision_zones', { ...fieldsToSave, institution_id: institutionId, area_id: area, season_id: season || null })).data;
       setSelected(data.id);
       editingVersion.current = data.updated_at;
       setMessage('Zona salva e vinculada ao talhão.');

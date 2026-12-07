@@ -20,7 +20,7 @@ const tableNames: Record<string, string> = { operations: 'Operações', products
   precision_samples: 'Coletas', precision_zones: 'Zonas', precision_lab_results: 'Resultados laboratoriais', precision_lab_imports: 'Laudos' };
 
 export default function WriteAudit({ stockOnly = false }: { stockOnly?: boolean }) {
-  const { profile, products, isOnline, reloadInventory } = useAppContext();
+  const { profile, allProducts: products, isOnline, reloadInventory } = useAppContext();
   const [params, setParams] = useSearchParams();
   const product = params.get('product') ?? '';
   const [page, setPage] = useState(0);
@@ -124,7 +124,7 @@ export default function WriteAudit({ stockOnly = false }: { stockOnly?: boolean 
         <h2 className="font-semibold">Saldos que precisam de conferência</h2>
         {!report.stock_discrepancies.length && <p>Nenhuma divergência de saldo encontrada.</p>}
         {report.stock_discrepancies.map(item => <p key={item.id}><Link className="text-brand-700 underline" to={'/inventory/history?product=' + item.id}>{item.name}</Link>
-          {' · Total ' + item.total + ' · Lotes ' + item.lots + ' · Histórico físico ' + item.ledger}</p>)}
+          {' · Saldo do produto ' + item.total + ' · Histórico físico ' + item.ledger}</p>)}
         <h2 className="font-semibold">Operações antigas com distribuição a conferir</h2>
         {!report.legacy_nested_operations.length && <p>Nenhuma operação ambígua encontrada.</p>}
         {report.legacy_nested_operations.map(item => <p key={item.id}>{item.description} · {item.id}</p>)}

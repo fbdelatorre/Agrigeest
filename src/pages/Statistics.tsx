@@ -7,10 +7,11 @@ import Badge from '../components/ui/Badge';
 import { BarChart3, Map, Calendar, Package, AlertTriangle } from 'lucide-react';
 import { formatDateForDisplay } from '../utils/dateHelpers';
 import { formatQuantity } from '../utils/quantityFormat';
-import { calculateUsageCost, getEffectiveArea, areaInHectares } from '../utils/costCalculation';
+import { summarizeProductUsage, getEffectiveArea, areaInHectares } from '../utils/costCalculation';
+import {parseDate} from '../utils/dateHelpers';
 
 const Statistics = () => {
-  const { areas, operations, products, activeSeason, stockControl } = useAppContext();
+  const { areas, operations, products, getProductById, activeSeason, stockControl } = useAppContext();
   const { language } = useLanguage();
   const [dateFilter, setDateFilter] = useState('all'); // 'all', 'week', 'month', 'season'
   
@@ -27,7 +28,7 @@ const Statistics = () => {
     } else if (dateFilter === 'month') {
       startDate = new Date(today.getFullYear(), today.getMonth(), 1);
     } else if (dateFilter === 'season' && activeSeason) {
-      startDate = new Date(activeSeason.start_date);
+      startDate = parseDate(activeSeason.start_date)!;
     }
     
     return { startDate, endDate: today };
@@ -41,13 +42,14 @@ const Statistics = () => {
     return opDate >= startDate && opDate <= endDate;
   });
   
+  const usageSummary = summarizeProductUsage(filteredOperations, getProductById);
   // Calculate statistics
   const stats = {
     totalArea: areas.reduce((acc, area) => acc + areaInHectares(area.size, area.unit), 0),
     operationsByType: {} as Record<string, { count: number; area: number }>,
-    productUsage: {} as Record<string, { quantity: number; totalCost: number }>,
+    productUsage: usageSummary.products,
     areasWithoutOperations: areas.filter(area => 
-      !operations.some(op => op.areaId === area.id)
+      !filteredOperations.some(op => op.areaId === area.id)
     ).length,
     lowStockProducts: !stockControl?0:products.filter(p => p.quantityInStock <= p.minStockLevel).length,
   };
@@ -64,35 +66,7 @@ const Statistics = () => {
     stats.operationsByType[operation.type].area += areaInHectares(getEffectiveArea(operation, area), area.unit);
   });
   
-  // Calculate product usage
-  let hasUnknownCost = false;
-  let hasEstimatedCost = false;
-  filteredOperations.forEach(operation => {
-    operation.productsUsed.forEach(usage => {
-      const result = calculateUsageCost(usage, (id: string) => products.find(p => p.id === id));
-      
-      if (result.source === 'unknown') {
-        hasUnknownCost = true;
-        return;
-      }
-      if (result.source === 'fallback') {
-        hasEstimatedCost = true;
-      }
-      
-      const product = products.find(p => p.id === usage.productId);
-      const key = product?.id || usage.productId;
-      
-      if (!stats.productUsage[key]) {
-        stats.productUsage[key] = { 
-          quantity: 0, 
-          totalCost: 0 
-        };
-      }
-      
-      stats.productUsage[key].quantity += usage.quantity;
-      stats.productUsage[key].totalCost += result.cost;
-    });
-  });
+  const {hasUnknownCost, hasEstimatedCost} = usageSummary;
   
   const getOperationTypeLabel = (type: string) => {
     const labels: Record<string, string> = {
@@ -256,7 +230,7 @@ const Statistics = () => {
                   <div
                     className="bg-brand-600 h-2 rounded-full"
                     style={{ 
-                      width: `${(data.area / stats.totalArea * 100).toFixed(1)}%` 
+                      width: `${stats.totalArea > 0 ? Math.min(100, data.area / stats.totalArea * 100) : 0}%`
                     }}
                   />
                 </div>
@@ -287,22 +261,20 @@ const Statistics = () => {
         <Card.Content>
           <div className="space-y-4">
             {Object.entries(stats.productUsage).map(([productId, usage]) => {
-              const product = products.find(p => p.id === productId);
-              if (!product) return null;
               
               return (
                 <div key={productId} className="bg-gray-50 p-4 rounded-lg">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="font-medium">{product.name}</h3>
+                      <h3 className="font-medium">{usage.name}</h3>
                       <p className="text-sm text-gray-500">
-                        {formatQuantity(usage.quantity, language)} {product.unit} {language === 'pt' ? 'utilizados' : 'used'}
+                        {formatQuantity(usage.quantity, language)} {usage.unit} {language === 'pt' ? 'utilizados' : 'used'}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium">{formatCurrency(usage.totalCost)}</p>
+                      <p className="font-medium">{formatCurrency(usage.totalCost)}{usage.hasUnknownCost && ' · parcial'}</p>
                       <p className="text-sm text-gray-500">
-                        {formatCurrency(product.price)}/{product.unit}
+                        {usage.knownQuantity > 0 ? `${formatCurrency(usage.totalCost / usage.knownQuantity)}/${usage.unit} · média do período` : 'Custo histórico indisponível'}
                       </p>
                     </div>
                   </div>

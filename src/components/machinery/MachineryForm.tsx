@@ -56,7 +56,7 @@ const MachineryForm: React.FC<MachineryFormProps> = ({
       newErrors.name = language === 'pt' ? 'Nome é obrigatório' : 'Name is required';
     }
     
-    if (formData.year && (isNaN(Number(formData.year)) || Number(formData.year) < 1900 || Number(formData.year) > new Date().getFullYear() + 1)) {
+    if (formData.year && (!Number.isInteger(Number(formData.year)) || Number(formData.year) < 1900 || Number(formData.year) > new Date().getFullYear() + 1)) {
       newErrors.year = language === 'pt' ? 'Ano deve ser válido' : 'Year must be valid';
     }
     

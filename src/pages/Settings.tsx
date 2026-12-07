@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import StockPreferences from '../components/products/StockPreferences';
 import { Link as RouterLink } from 'react-router-dom';
 import RecordActions from '../components/ui/RecordActions';
-import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
+import { insertBusinessRecord, mutateBusinessRecord, type StoredDates } from '../lib/businessWrites';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabase';
 import Card from '../components/ui/Card';
@@ -531,12 +531,9 @@ export default function Settings() {
         : 'Are you sure you want to delete this season? This action cannot be undone.'
       )) return;
 
-      const { error } = await supabase
-        .from('seasons')
-        .delete()
-        .eq('id', seasonId);
-
-      if (error) throw error;
+      const original = seasons.find(season => season.id === seasonId);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      await mutateBusinessRecord('seasons', original, 'delete');
 
       await Promise.all([loadSeasons(), reloadSeasons()]);
 

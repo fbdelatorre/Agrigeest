@@ -25,7 +25,7 @@ export function calculateUsageCost(
   if (
     usage.unitPriceSnapshot !== undefined &&
     usage.unitPriceSnapshot !== null &&
-    Number.isFinite(usage.unitPriceSnapshot) && usage.unitPriceSnapshot >= 0 && Number.isFinite(usage.quantity) && usage.quantity >= 0
+    Number.isFinite(usage.unitPriceSnapshot) && usage.unitPriceSnapshot >= 0 && Number.isFinite(usage.quantity) && usage.quantity >= 0 && Number.isFinite(usage.quantity * usage.unitPriceSnapshot)
   ) {
     return {
       cost: usage.quantity * usage.unitPriceSnapshot,
@@ -35,7 +35,7 @@ export function calculateUsageCost(
     };
   }
 
-  if (product && Number.isFinite(product.price) && product.price >= 0 && Number.isFinite(usage.quantity) && usage.quantity >= 0) {
+  if (product && Number.isFinite(product.price) && product.price >= 0 && Number.isFinite(usage.quantity) && usage.quantity >= 0 && Number.isFinite(usage.quantity * product.price)) {
     return {
       cost: usage.quantity * product.price,
       source: 'fallback',
@@ -80,9 +80,24 @@ export function calculateOperationCost(
   return { knownCost, hasUnknownCost, hasEstimatedCost, perUsage };
 }
 
+export function summarizeProductUsage(operations: Operation[], getProductById: (id: string) => Product | undefined) {
+  const products: Record<string, {quantity: number; totalCost: number; knownQuantity: number; name: string; unit: string; hasUnknownCost: boolean}> = {};
+  let hasUnknownCost = false, hasEstimatedCost = false;
+  for (const operation of operations) for (const usage of operation.productsUsed ?? []) {
+    const result = calculateUsageCost(usage, getProductById);
+    const summary = products[usage.productId] ??= {quantity: 0, totalCost: 0, knownQuantity: 0,
+      name: result.productName, unit: result.unit, hasUnknownCost: false};
+    if (Number.isFinite(usage.quantity) && usage.quantity >= 0) summary.quantity += usage.quantity;
+    if (result.source === 'unknown') { summary.hasUnknownCost = true; hasUnknownCost = true; }
+    else { summary.totalCost += result.cost; summary.knownQuantity += usage.quantity; }
+    hasEstimatedCost ||= result.source === 'fallback';
+  }
+  return {products, hasUnknownCost, hasEstimatedCost};
+}
+
 export function getEffectiveArea(operation: Operation, area?: Area): number {
-  if (operation.operationSize > 0) return operation.operationSize;
-  return area?.size || 0;
+  if (Number.isFinite(operation.operationSize) && operation.operationSize > 0) return operation.operationSize;
+  return area && Number.isFinite(area.size) && area.size > 0 ? area.size : 0;
 }
 
 export function areaInHectares(size: number, unit: Area['unit']): number {
@@ -97,7 +112,8 @@ export function calculateAreaCost(operations: Operation[], area: Area, getProduc
     hasUnknownCost ||= cost.hasUnknownCost;
     hasEstimatedCost ||= cost.hasEstimatedCost;
   }
-  return { totalSpent, costPerHectare: area.size > 0 ? totalSpent / area.size : 0, hasUnknownCost, hasEstimatedCost };
+  const hectares = areaInHectares(area.size, area.unit);
+  return { totalSpent, costPerHectare: hectares > 0 ? totalSpent / hectares : 0, hasUnknownCost, hasEstimatedCost };
 }
 
 export function calculateCostPerHectare(
@@ -106,7 +122,7 @@ export function calculateCostPerHectare(
   getProductById: (id: string) => Product | undefined
 ): { costPerHectare: number; hasUnknownCost: boolean; hasEstimatedCost: boolean } {
   const { knownCost, hasUnknownCost, hasEstimatedCost } = calculateOperationCost(operation, getProductById);
-  const effectiveArea = getEffectiveArea(operation, area);
+  const effectiveArea = areaInHectares(getEffectiveArea(operation, area), area?.unit ?? 'hectare');
   const costPerHectare = effectiveArea > 0 ? knownCost / effectiveArea : 0;
   return { costPerHectare, hasUnknownCost, hasEstimatedCost };
 }

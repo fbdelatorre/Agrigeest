@@ -126,13 +126,13 @@ const Notifications = () => {
 
   const expiringLots = useMemo(() => {
     return productLots
-      .filter(lot => isExpired(lot.expirationDate) || isExpiringSoon(lot.expirationDate))
+      .filter(lot => !lot.archivedAt && (isExpired(lot.expirationDate) || isExpiringSoon(lot.expirationDate)))
       .map(lot => {
         const product = getProductById(lot.productId);
         const days = getDaysUntilExpiry(lot.expirationDate);
         return { ...lot, product, days };
       })
-      .filter(lot => lot.product)
+      .filter(lot => lot.product && !lot.product.archivedAt)
       .sort((a, b) => {
         if (!a.expirationDate) return 1;
         if (!b.expirationDate) return -1;

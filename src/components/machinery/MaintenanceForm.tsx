@@ -102,11 +102,11 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
       newErrors.date = language === 'pt' ? 'Data é obrigatória' : 'Date is required';
     }
     
-    if (formData.machineHours && (isNaN(Number(formData.machineHours)) || Number(formData.machineHours) < 0)) {
+    if (formData.machineHours && (!Number.isFinite(Number(formData.machineHours)) || Number(formData.machineHours) < 0)) {
       newErrors.machineHours = language === 'pt' ? 'Horas da máquina deve ser um número válido' : 'Machine hours must be a valid number';
     }
     
-    if (formData.cost && (isNaN(Number(formData.cost)) || Number(formData.cost) < 0)) {
+    if (formData.cost && (!Number.isFinite(Number(formData.cost)) || Number(formData.cost) < 0)) {
       newErrors.cost = language === 'pt' ? 'Custo deve ser um número válido' : 'Cost must be a valid number';
     }
     

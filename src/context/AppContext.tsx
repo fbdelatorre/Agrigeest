@@ -1,8 +1,9 @@
+import {readAllRows} from '../lib/readAllRows';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {totalInventoryWrite} from '../lib/totalInventory';
 import {profileCacheKey} from '../features/licensing/clientConfiguration';
 import {licensingRuntime} from '../features/licensing/clientRuntime';
-import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
+import { insertBusinessRecord, mutateBusinessRecord, type StoredDates } from '../lib/businessWrites';
 import { loadSeedCatalog, toInventoryProduct, updateProductWithCrop, type ProductRow } from '../lib/seedCatalog';
 import { isSeedCategory, plantingDetails, plantingsForSeason, snapshotPlantingSeeds } from '../utils/seasonPlanting';
 import { FieldSyncProvider } from './FieldSyncContext';
@@ -235,11 +236,11 @@ const InstitutionData: React.FC<{
 
   const loadAreas = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('areas')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading areas:', error);
@@ -263,12 +264,12 @@ const InstitutionData: React.FC<{
 
   const loadOperations = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('operations')
         .select('*')
         .eq('institution_id', institutionId)
         .neq('status', 'cancelled')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading operations:', error);
@@ -299,11 +300,11 @@ const InstitutionData: React.FC<{
 
   const loadProducts = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('products')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading products:', error);
@@ -329,11 +330,11 @@ const InstitutionData: React.FC<{
 
   const loadProductLots = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('product_lots')
         .select('*, products!inner(institution_id)')
         .eq('products.institution_id', institutionId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading product lots:', error);
@@ -359,11 +360,11 @@ const InstitutionData: React.FC<{
 
   const loadSeasons = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('seasons')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('start_date', { ascending: false });
+        .order('start_date', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading seasons:', error);
@@ -464,8 +465,9 @@ const InstitutionData: React.FC<{
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase.from('areas').delete().eq('id', id).select('id').single();
-      if (error) throw error;
+      const original = areas.find(area => area.id === id);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      await mutateBusinessRecord('areas', {id, updated_at: original.updatedAt.toISOString()}, 'delete');
 
       setAreas(previous => previous.filter(area => area.id !== id));
     } catch (error: unknown) {
@@ -936,9 +938,9 @@ const InstitutionData: React.FC<{
 
       if (error) throw error;
 
-      setAreas(prev => prev.map(a =>
-        a.id === areaId ? { ...a, geometry: geomStr, updatedAt: new Date() } : a
-      ));
+      // Use the server revision; a locally invented timestamp makes the next
+      // legitimate edit/delete look like a concurrent change.
+      await loadAreas();
     } catch (error) {
       console.error('Error saving area geometry:', error);
       throw error;
@@ -949,15 +951,20 @@ const InstitutionData: React.FC<{
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase
+      const original = areas.find(area => area.id === areaId);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      const { data, error } = await supabase
         .from('areas')
         .update({ geometry: null })
-        .eq('id', areaId).select('id').single();
+        .eq('id', areaId)
+        .gte('updated_at', original.updatedAt.toISOString())
+        .lt('updated_at', new Date(original.updatedAt.getTime()+1).toISOString())
+        .select('updated_at').single();
 
       if (error) throw error;
 
       setAreas(prev => prev.map(a =>
-        a.id === areaId ? { ...a, geometry: undefined, updatedAt: new Date() } : a
+        a.id === areaId ? { ...a, geometry: undefined, updatedAt: new Date(data.updated_at ?? 0) } : a
       ));
     } catch (error) {
       console.error('Error deleting area geometry:', error);

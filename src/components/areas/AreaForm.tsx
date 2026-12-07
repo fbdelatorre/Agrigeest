@@ -60,7 +60,7 @@ const AreaForm: React.FC<AreaFormProps> = ({
     
     if (!formData.size) {
       newErrors.size = language === 'pt' ? 'Tamanho é obrigatório' : 'Size is required';
-    } else if (isNaN(Number(formData.size)) || Number(formData.size) <= 0) {
+    } else if (!Number.isFinite(Number(formData.size)) || Number(formData.size) <= 0) {
       newErrors.size = language === 'pt' ? 'Tamanho deve ser um número positivo' : 'Size must be a positive number';
     }
     
@@ -104,6 +104,8 @@ const AreaForm: React.FC<AreaFormProps> = ({
             name="size"
             label={language === 'pt' ? 'Tamanho' : 'Size'}
             type="number"
+            step="any"
+            min="0.00000001"
             value={formData.size}
             onChange={handleChange}
             placeholder={language === 'pt' ? 'ex: 150' : 'e.g., 150'}

@@ -1,4 +1,5 @@
-import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
+import {readAllRows} from '../lib/readAllRows';
+import { insertBusinessRecord, mutateBusinessRecord, type StoredDates } from '../lib/businessWrites';
 import React, { createContext, useContext, ReactNode, useEffect, useCallback } from 'react';
 import { useAppContext } from './AppContext';
 import { supabase } from '../lib/supabase';
@@ -43,11 +44,11 @@ export const NotesProvider: React.FC<NotesProviderProps> = ({ children }) => {
 
   const loadNotes = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('notes')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('note_date', { ascending: false });
+        .order('note_date', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading notes:', error);
@@ -182,12 +183,9 @@ export const NotesProvider: React.FC<NotesProviderProps> = ({ children }) => {
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase
-        .from('notes')
-        .delete()
-        .eq('id', id).select('id').single();
-
-      if (error) throw error;
+      const original = notes.find(item => item.id === id);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      await mutateBusinessRecord('notes', {id, updated_at: original.updatedAt.toISOString()}, 'delete');
 
       setNotes(previous => previous.filter(note => note.id !== id));
     } catch (error) {

@@ -3,6 +3,7 @@ import { auditedStockRpc } from './businessWrites';
 import type { Database, Json } from './database.types';
 import type { Product } from '../types';
 import { supabase } from './supabase';
+import {readAllRows} from './readAllRows';
 
 export type ProductRow = Database['public']['Tables']['products']['Row'];
 type ReadOnlyTable<Row> = { Row: Row; Insert: never; Update: never; Relationships: [] };
@@ -35,8 +36,8 @@ const seedClient = supabase as unknown as SupabaseClient<SeedDatabase>;
 
 export async function loadSeedCatalog(institutionId: string) {
   const [crops, assignments] = await Promise.all([
-    seedClient.from('seed_crops').select('name').eq('institution_id', institutionId),
-    seedClient.from('seed_product_crops').select('product_id,crop_name').eq('institution_id', institutionId),
+    readAllRows(seedClient.from('seed_crops').select('name').eq('institution_id', institutionId).order('name')),
+    readAllRows(seedClient.from('seed_product_crops').select('product_id,crop_name').eq('institution_id', institutionId).order('product_id')),
   ]);
   if (crops.error) throw crops.error;
   if (assignments.error) throw assignments.error;

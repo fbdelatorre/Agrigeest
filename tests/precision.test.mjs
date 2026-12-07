@@ -104,7 +104,7 @@ test('database sync and lab import isolate institutions, preserve the original a
     `);
     for (const file of ['20261118100000_precision_sampling.sql','20261118100100_precision_lab.sql',
       '20261118100200_precision_satellite_bounds.sql','20261118110000_precision_lab_codes_and_xls.sql',
-      '20261118110100_precision_sampling_zones.sql']) {
+      '20261118110100_precision_sampling_zones.sql','20261205190000_zone_request_identity.sql']) {
       await db.exec(await readFile(new URL('../supabase/migrations/' + file, import.meta.url), 'utf8'));
     }
     await db.exec('SET ROLE authenticated');
@@ -120,6 +120,11 @@ test('database sync and lab import isolate institutions, preserve the original a
     await assert.rejects(db.query(zoneInsert,[tenant1,area1,season1,polygon(-50.1,-20,-49.99,-19.99)]), /ZONE_OUTSIDE_FIELD_OR_INVALID/);
     await assert.rejects(db.query(zoneInsert,[tenant1,area1,season2,polygon(-49.998,-19.998,-49.992,-19.992)]), /ZONE_SEASON_MISMATCH/);
     const zone = (await db.query(zoneInsert,[tenant1,area1,season1,polygon(-49.998,-19.998,-49.992,-19.992)])).rows[0].id;
+    const zoneRequest='00000000-0000-4000-8000-000000000099';
+    const withIdentity=zoneInsert.replace('(institution_id,','(id,institution_id,').replace('VALUES($1,','VALUES($5,$1,');
+    await assert.rejects(db.query(withIdentity,[tenant1,area2,season1,polygon(-49.998,-19.998,-49.992,-19.992),zoneRequest]),/row-level security|ZONE_FIELD_BOUNDARY_REQUIRED/);
+    await db.query(withIdentity,[tenant1,area1,season1,polygon(-49.998,-19.998,-49.992,-19.992),zoneRequest]);
+    await assert.rejects(db.query(withIdentity,[tenant1,area1,season1,polygon(-49.998,-19.998,-49.992,-19.992),zoneRequest]),/duplicate key/);
     await db.query('UPDATE precision_samples SET zone_id=$1 WHERE id=$2',[zone,sample1]);
     await assert.rejects(db.query('UPDATE precision_zones SET geometry=$2 WHERE id=$1',[zone,polygon(-49.998,-19.998,-49.997,-19.997)]), /ZONE_WOULD_EXCLUDE_SAMPLE/);
     await db.query('UPDATE precision_zones SET geometry=$2 WHERE id=$1',[zone,polygon(-49.999,-19.999,-49.991,-19.991)]);

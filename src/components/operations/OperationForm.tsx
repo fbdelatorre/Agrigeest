@@ -12,6 +12,7 @@ import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { dateToInputValue, inputValueToDate } from '../../utils/dateHelpers';
 import { formatQuantity } from '../../utils/quantityFormat';
 import { groupOperationUsage } from '../../utils/operationStock';
+import { decimalInput } from '../../utils/decimalInput';
 
 interface OperationFormProps {
   initialData?: Partial<Operation>;
@@ -74,13 +75,8 @@ const OperationForm: React.FC<OperationFormProps> = ({
   const [customOperationTypes, setCustomOperationTypes] = useState<string[]>([]);
   const [isOperationSizeEditable, setIsOperationSizeEditable] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
-  const formatNumber = (value: string): string => {
-    return value.replace(/[^\d,]/g, '');
-  };
-
-  const parseNumber = (value: string): number => {
-    return Number(value.replace(',', '.'));
-  };
+  const formatNumber = (value: string): string => value;
+  const parseNumber = decimalInput;
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -246,22 +242,27 @@ const OperationForm: React.FC<OperationFormProps> = ({
         ? 'População de sementes por hectare é obrigatória'
         : 'Seeds per hectare is required';
     }
+    for (const field of ['yieldPerHectare', 'seedsPerHectare'] as const) {
+      if (formData[field].trim() && (!Number.isFinite(parseNumber(formData[field])) || parseNumber(formData[field]) <= 0)) {
+        newErrors[field] = language === 'pt' ? 'Informe um número válido maior que zero.' : 'Enter a valid number greater than zero.';
+      }
+    }
 
     formData.productsUsed.forEach((usage, index) => {
       if (!usage.productId) {
         newErrors[`productId-${index}`] = language === 'pt' ? 'Produto é obrigatório' : 'Product is required';
       }
-      if (parseNumber(usage.quantity.toString()) <= 0) {
+      if (!Number.isFinite(parseNumber(usage.quantity)) || parseNumber(usage.quantity) <= 0) {
         newErrors[`quantity-${index}`] = language === 'pt' ? 'Quantidade deve ser maior que 0' : 'Quantity must be greater than 0';
       }
-      if (parseNumber(usage.dose.toString()) < 0) {
-        newErrors[`dose-${index}`] = language === 'pt' ? 'Dose não pode ser negativa' : 'Dose cannot be negative';
+      if (!Number.isFinite(parseNumber(usage.dose)) || parseNumber(usage.dose) <= 0) {
+        newErrors[`dose-${index}`] = language === 'pt' ? 'Dose deve ser um número maior que zero' : 'Dose must be a number greater than zero';
       }
 
     });
     if(stockControl){
      const requested=new Map<string,number>(),previous=new Map<string,number>();
-     for(const u of initialData.productsUsed??[])previous.set(u.productId,(previous.get(u.productId)??0)+u.quantity);
+     if(isEditing)for(const u of initialData.productsUsed??[])previous.set(u.productId,(previous.get(u.productId)??0)+u.quantity);
      formData.productsUsed.forEach(u=>requested.set(u.productId,(requested.get(u.productId)??0)+parseNumber(u.quantity)));
      formData.productsUsed.forEach((u,index)=>{const product=getProductById(u.productId),used=requested.get(u.productId)??0,prior=previous.get(u.productId)??0;
       if(product&&used>prior&&used>product.quantityInStock+prior)newErrors[`quantity-${index}`]='Estoque insuficiente. Confira o saldo total do produto.';});

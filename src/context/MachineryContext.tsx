@@ -1,4 +1,6 @@
-import { insertBusinessRecord, type StoredDates } from '../lib/businessWrites';
+import {readAllRows} from '../lib/readAllRows';
+import { insertBusinessRecord, mutateBusinessRecord, type StoredDates } from '../lib/businessWrites';
+import type {Database} from '../lib/database.types';
 import React, { createContext, useContext, ReactNode, useEffect, useCallback } from 'react';
 import { useAppContext } from './AppContext';
 import { supabase } from '../lib/supabase';
@@ -59,11 +61,11 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
 
   const loadMachinery = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('machinery')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading machinery:', error);
@@ -87,11 +89,11 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
 
   const loadMaintenanceTypes = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('maintenance_types')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('name', { ascending: true });
+        .order('name', { ascending: true }).order('id'));
 
       if (error) {
         console.error('Error loading maintenance types:', error);
@@ -114,11 +116,11 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
 
   const loadMaintenances = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readAllRows(supabase
         .from('maintenances')
         .select('*')
         .eq('institution_id', institutionId)
-        .order('date', { ascending: false });
+        .order('date', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error loading maintenances:', error);
@@ -243,12 +245,9 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase
-        .from('machinery')
-        .delete()
-        .eq('id', id).select('id').single();
-
-      if (error) throw error;
+      const original = machinery.find(item => item.id === id);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      await mutateBusinessRecord('machinery', {id, updated_at: original.updatedAt.toISOString()}, 'delete');
 
       setMachinery(previous => previous.filter(machine => machine.id !== id));
     } catch (error: unknown) {
@@ -312,17 +311,13 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { data, error } = await supabase
-        .from('maintenance_types')
-        .update({
-          name: updatedData.name,
-          description: updatedData.description
-        })
-        .eq('id', id)
-        .select()
-        .single();
-
-      if (error) throw error;
+      const original = maintenanceTypes.find(item => item.id === id);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      const data = await mutateBusinessRecord<Database['public']['Tables']['maintenance_types']['Row']>('maintenance_types',
+        {id, name: original.name, description: original.description ?? null}, 'update', {
+          ...(updatedData.name !== undefined ? {name: updatedData.name} : {}),
+          ...('description' in updatedData ? {description: updatedData.description ?? null} : {})
+        });
 
       const updatedType: MaintenanceType = {
         ...data,
@@ -345,12 +340,9 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase
-        .from('maintenance_types')
-        .delete()
-        .eq('id', id).select('id').single();
-
-      if (error) throw error;
+      const original = maintenanceTypes.find(item => item.id === id);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      await mutateBusinessRecord('maintenance_types', {id, name: original.name, description: original.description ?? null}, 'delete');
 
       setMaintenanceTypes(previous => previous.filter(type => type.id !== id));
     } catch (error: unknown) {
@@ -472,12 +464,9 @@ export const MachineryProvider: React.FC<MachineryProviderProps> = ({ children }
     if (!isOnline) throw new Error(READ_ONLY_MSG);
 
     try {
-      const { error } = await supabase
-        .from('maintenances')
-        .delete()
-        .eq('id', id).select('id').single();
-
-      if (error) throw error;
+      const original = maintenances.find(item => item.id === id);
+      if (!original) throw new Error('Registro indisponível. Atualize a página.');
+      await mutateBusinessRecord('maintenances', {id, updated_at: original.updatedAt.toISOString()}, 'delete');
 
       setMaintenances(previous => previous.filter(maintenance => maintenance.id !== id));
     } catch (error) {

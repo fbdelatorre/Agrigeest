@@ -165,7 +165,7 @@ async function run() {
     assert.equal(total,80);
     await page.goto(origin+'/precision?area=area-a&tab=history');
     await page.getByRole('button',{name:'Abrir NDVI de 2026-11-06 no mapa'}).click();
-    await page.getByRole('heading',{name:/NDVI · 2026-11-06 13:25:34 UTC/}).waitFor();
+    await page.getByRole('heading',{name:'06/11/2026 · NDVI',exact:true}).waitFor();
     assert.equal(inspected,1);
     await page.screenshot({path:'checks.local/audit-history-ui.png',fullPage:true});
     await page.goto(origin+'/audit');
