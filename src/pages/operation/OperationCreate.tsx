@@ -1,3 +1,4 @@
+import {decimalMultiply} from '../../utils/decimalInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
@@ -134,7 +135,7 @@ const OperationCreate = () => {
                 operationSize: area.size,
                 description: selected.instructions || (isPt ? 'Aplicação recomendada' : 'Recommended application'),
                 productsUsed: selected.products.map(product => ({
-                  productId: product.productId, dose: product.dose, quantity: product.dose * area.size, lotAllocations: []
+                  productId: product.productId, dose: product.dose, quantity: decimalMultiply(product.dose,area.size), lotAllocations: []
                 }))
               }} />
             </div>

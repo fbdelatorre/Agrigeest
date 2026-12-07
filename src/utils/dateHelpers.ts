@@ -83,3 +83,20 @@ export function isDateInSeason(
   const day = dateToInputValue(date);
   return day >= season.start_date.slice(0, 10) && (!season.end_date || day <= season.end_date.slice(0, 10));
 }
+
+export function calendarDateRange(period: string, today = new Date(), from = '', to = '') {
+  let start = new Date(today), end = new Date(today);
+  if (period === 'week') {
+    start.setDate(start.getDate() - start.getDay());
+    end = new Date(start);
+    end.setDate(end.getDate() + 6);
+  } else if (period === 'month') {
+    start = new Date(today.getFullYear(), today.getMonth(), 1);
+    end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  } else if (period === 'custom' && from && to) {
+    start = inputValueToDate(from);
+    end = inputValueToDate(to);
+  }
+  start.setHours(0, 0, 0, 0);end.setHours(23, 59, 59, 999);
+  return {start, end};
+}

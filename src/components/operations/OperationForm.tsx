@@ -12,7 +12,7 @@ import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { dateToInputValue, inputValueToDate } from '../../utils/dateHelpers';
 import { formatQuantity } from '../../utils/quantityFormat';
 import { groupOperationUsage } from '../../utils/operationStock';
-import { decimalInput } from '../../utils/decimalInput';
+import { decimalInput,decimalMultiply,decimalAdd,inferredRate } from '../../utils/decimalInput';
 
 interface OperationFormProps {
   initialData?: Partial<Operation>;
@@ -93,7 +93,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
 
         const updatedProducts = prev.productsUsed.map(usage => ({
           ...usage,
-          quantity: (parseNumber(usage.dose) * newSize).toString().replace('.', ',')
+          quantity: (decimalMultiply(parseNumber(usage.dose),newSize)).toString().replace('.', ',')
         }));
 
         return {
@@ -108,7 +108,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
       setFormData(prev => {
         const updatedProducts = prev.productsUsed.map(usage => ({
           ...usage,
-          quantity: (parseNumber(usage.dose) * newSize).toString().replace('.', ',')
+          quantity: (decimalMultiply(parseNumber(usage.dose),newSize)).toString().replace('.', ',')
         }));
 
         return {
@@ -140,7 +140,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
         productId: value,
         dose: updatedProducts[index]?.dose || '0',
         quantity: updatedProducts[index]?.dose
-          ? (parseNumber(updatedProducts[index].dose) * operationSize).toString().replace('.', ',')
+          ? (decimalMultiply(parseNumber(updatedProducts[index].dose),operationSize)).toString().replace('.', ',')
           : '0',
       };
     } else if (field === 'dose') {
@@ -148,13 +148,13 @@ const OperationForm: React.FC<OperationFormProps> = ({
       updatedProducts[index] = {
         ...updatedProducts[index],
         dose: formattedValue,
-        quantity: (parseNumber(formattedValue) * operationSize).toString().replace('.', ',')
+        quantity: (decimalMultiply(parseNumber(formattedValue),operationSize)).toString().replace('.', ',')
       };
     } else if (field === 'quantity') {
       updatedProducts[index] = {
         ...updatedProducts[index],
         quantity: formatNumber(value),
-        dose: operationSize > 0 ? (parseNumber(formatNumber(value)) / operationSize).toString().replace('.', ',') : '0',
+        dose: operationSize > 0 ? (inferredRate(parseNumber(formatNumber(value)),operationSize)).toString().replace('.', ',') : '0',
       };
     }
 
@@ -262,10 +262,10 @@ const OperationForm: React.FC<OperationFormProps> = ({
     });
     if(stockControl){
      const requested=new Map<string,number>(),previous=new Map<string,number>();
-     if(isEditing)for(const u of initialData.productsUsed??[])previous.set(u.productId,(previous.get(u.productId)??0)+u.quantity);
-     formData.productsUsed.forEach(u=>requested.set(u.productId,(requested.get(u.productId)??0)+parseNumber(u.quantity)));
+     if(isEditing)for(const u of initialData.productsUsed??[])previous.set(u.productId,decimalAdd(previous.get(u.productId)??0,u.quantity));
+     formData.productsUsed.forEach(u=>requested.set(u.productId,decimalAdd(requested.get(u.productId)??0,parseNumber(u.quantity))));
      formData.productsUsed.forEach((u,index)=>{const product=getProductById(u.productId),used=requested.get(u.productId)??0,prior=previous.get(u.productId)??0;
-      if(product&&used>prior&&used>product.quantityInStock+prior)newErrors[`quantity-${index}`]='Estoque insuficiente. Confira o saldo total do produto.';});
+      if(product&&used>prior&&used>decimalAdd(product.quantityInStock,prior))newErrors[`quantity-${index}`]='Estoque insuficiente. Confira o saldo total do produto.';});
     }
 
     setErrors(newErrors);
@@ -490,7 +490,7 @@ const OperationForm: React.FC<OperationFormProps> = ({
                         operationSize: newSize.toString(),
                         productsUsed: prev.productsUsed.map(usage => ({
                           ...usage,
-                          quantity: (parseNumber(usage.dose) * newSize).toString().replace('.', ',')
+                          quantity: (decimalMultiply(parseNumber(usage.dose),newSize)).toString().replace('.', ',')
                         }))
                       }));
                     }

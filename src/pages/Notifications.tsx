@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import Button from '../components/ui/Button';
 import Select from '../components/ui/Select';
 import { useLanguage } from '../context/LanguageContext';
-import { formatDateForDisplay } from '../utils/dateHelpers';
+import { formatDateForDisplay,calendarDateRange } from '../utils/dateHelpers';
 import { formatQuantity } from '../utils/quantityFormat';
 
 const Notifications = () => {
@@ -17,37 +17,7 @@ const Notifications = () => {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
-  const getFilterDates = () => {
-    const today = new Date();
-    const start = new Date(today);
-    const end = new Date(today);
-
-    switch (dateFilter) {
-      case 'week':
-        start.setDate(today.getDate() - today.getDay());
-        end.setDate(start.getDate() + 6);
-        break;
-      case 'month':
-        start.setDate(1);
-        end.setMonth(start.getMonth() + 1, 0);
-        break;
-      case 'custom':
-        if (customStartDate && customEndDate) {
-          return {
-            start: new Date(customStartDate),
-            end: new Date(customEndDate)
-          };
-        }
-        break;
-    }
-
-    start.setHours(0, 0, 0, 0);
-    end.setHours(23, 59, 59, 999);
-
-    return { start, end };
-  };
-
-  const { start: startDate, end: endDate } = getFilterDates();
+  const { start: startDate, end: endDate } = calendarDateRange(dateFilter, new Date(), customStartDate, customEndDate);
 
   const filteredOperations = operations
     .filter(operation => {
