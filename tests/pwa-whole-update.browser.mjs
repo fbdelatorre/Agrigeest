@@ -49,12 +49,14 @@ try{
   assert.equal(await page.locator('meta[name="test-build"]').getAttribute('content'),'B');
  }
  await page.goto(origin+'/recuperar-senha');await page.getByLabel('Email da sua conta',{exact:true}).fill('draft@example.test');
+ const other=await context.newPage();await other.goto(origin+'/recuperar-senha');await other.getByLabel('Email da sua conta',{exact:true}).fill('other-draft@example.test');
  // Ensure B is installed before introducing C, then verify no automatic reload.
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
  version='C';await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
  await page.getByRole('button',{name:'Atualizar todo o aplicativo',exact:true}).waitFor();
  assert.equal(await page.getByLabel('Email da sua conta',{exact:true}).inputValue(),'draft@example.test');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.testBuild),'B');
+ await other.getByRole('button',{name:'Depois',exact:true}).click();assert.equal(await other.getByLabel('Email da sua conta',{exact:true}).inputValue(),'other-draft@example.test');assert.equal(await other.getByRole('button',{name:'Atualizar todo o aplicativo',exact:true}).count(),0);await other.close();
  await page.getByRole('button',{name:'Atualizar todo o aplicativo',exact:true}).click();await page.waitForFunction(()=>document.documentElement.dataset.testBuild==='C');
  await context.setOffline(true);await page.goto(origin+'/login');await page.waitForFunction(()=>document.documentElement.dataset.testBuild==='C');
  const preserved=await page.evaluate(async()=>{
