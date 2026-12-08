@@ -243,7 +243,7 @@ export default function PrecisionAgriculture() {
       {sync.localError ? 'Não foi possível ler a fila local de coletas.' : 'Não foi possível carregar as amostras do servidor. Os registros locais continuam disponíveis.'}
     </p>}
     {message && <p role="status" className="rounded bg-green-50 p-3 text-sm">{message}</p>}
-    {tab === 'lab' ? <LabImport samples={samples} areas={areas} online={isOnline} onImported={() => setRevision(old => old + 1)} /> : <>
+    {tab === 'lab' ? <LabImport samples={samples} areas={areas} seasons={seasons} online={isOnline} onImported={() => setRevision(old => old + 1)} /> : <>
       <div className={"precision-panel precision-context"+(satelliteView?" is-single":"")}>
         <Select label={satelliteView||tab==='zones'?'Talhão':'Talhão ou visão da fazenda'} value={area} options={fieldOptions} onChange={event => { setArea(event.target.value); setSelected(''); }} />
         {!satelliteView&&<Select label="Safra" value={season} onChange={event => { setFilterSeason(event.target.value); setSelected(''); }}
