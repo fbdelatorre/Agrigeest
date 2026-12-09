@@ -8,6 +8,7 @@ import OwnPendingNotice from './OwnPendingNotice';
 import ClientTransitionStatus from './ClientTransitionStatus';
 import {licensingRuntime} from './clientRuntime';
 import {savePilotInstitution} from './pilotSelection';
+import {resumeApprovedDevices} from './resumeDevice';
 export type PilotContext={institution_id:string;name:string;license_id:string;role:string;permissions:Record<string,{read:boolean;write:boolean}>;offline?:boolean;offlineUntil?:number;offlineReason?:string;offlineReadyUntil?:number};
 const PilotAccess=createContext<PilotContext|null>(null);
 const PilotControls=createContext<{refresh:()=>Promise<void>;busy:boolean}|null>(null);
@@ -33,6 +34,8 @@ export default function OperationalPilotGate({userId,children}:{userId:string;ch
   try{if(!selectionChecked.current){selectionChecked.current=true;if(pilotInstitutionForUser(userId)!==pilotRequestInstitution){window.location.reload();return;}}
    const session=navigator.onLine?await Promise.race([supabase.auth.getSession().then(r=>r.data.session),new Promise<null>(resolve=>active.signal.addEventListener('abort',()=>resolve(null),{once:true}))]):cachedSession(userId);if(!session||session.user.id!==userId){if(active.signal.aborted)throw Error('NETWORK_UNAVAILABLE');throw Error('ACCOUNT_CHANGED');}
    if(!navigator.onLine){const cached=await readPilotOffline(session,pilotRequestInstitution!);if(current===generation.current){setContext(cached);setFailed(false);}return;}
+   // A new login changes session_id; retain the owner's approval of this exact installation.
+   await resumeApprovedDevices(supabase as unknown as SupabaseClient,userId,active.signal);
    const r=await (supabase as unknown as SupabaseClient).schema('licensing').rpc('operational_context').abortSignal(active.signal);
    if(current!==generation.current)return;
    if(r.error){if(r.status===401||r.status===403||['42501','P0001'].includes(r.error.code)){clearPilotOffline(userId,pilotRequestInstitution!);throw Error('ACCESS_DENIED');}throw r.error;}
@@ -42,7 +45,7 @@ export default function OperationalPilotGate({userId,children}:{userId:string;ch
    try{const previous=await readPilotOffline(session,pilotRequestInstitution!);if(current!==generation.current)return;if(previous.license_id!==r.data.license_id||Object.entries(previous.permissions).some(([module,v])=>(v.write&&!r.data.permissions[module]?.write)||(v.read&&!r.data.permissions[module]?.read)))clearPilotOffline(userId,pilotRequestInstitution!);}catch{/* No verified authorization exists to reuse. */}
    if(current!==generation.current)return;
    try{const prepared=await preparePilotOffline(supabase as unknown as SupabaseClient,session,pilotRequestInstitution!,active.signal);if(!prepared&&!active.signal.aborted)clearPilotOffline(userId,pilotRequestInstitution!);if(prepared&&current===generation.current&&!active.signal.aborted){const lease=await readPilotOffline(session,pilotRequestInstitution!);if(current===generation.current)setContext({...r.data,offlineReadyUntil:lease.offlineUntil});}}catch{/* A transport failure does not discard a still valid signed lease. */}
-  }catch(e){if(current!==generation.current)return;try{if(e instanceof Error&&['ACCESS_DENIED','ACCOUNT_CHANGED'].includes(e.message))throw e;const session=cachedSession(userId);if(!session)throw Error('SESSION_REQUIRED');const cached=await readPilotOffline(session,pilotRequestInstitution!);if(current===generation.current){setContext(cached);setFailed(false);}}catch{if(current===generation.current){setContext(undefined);setFailed(true);}}}
+  }catch(e){if(current!==generation.current)return;try{if(e&&typeof e==='object'&&'code'in e&&['42501','P0001'].includes(String(e.code))){clearPilotOffline(userId,pilotRequestInstitution!);throw e;}if(e instanceof Error&&['ACCESS_DENIED','ACCOUNT_CHANGED'].includes(e.message))throw e;const session=cachedSession(userId);if(!session)throw Error('SESSION_REQUIRED');const cached=await readPilotOffline(session,pilotRequestInstitution!);if(current===generation.current){setContext(cached);setFailed(false);}}catch{if(current===generation.current){setContext(undefined);setFailed(true);}}}
   finally{clearTimeout(timeout);if(current===generation.current)setBusy(false);}
  },[userId]);
  useEffect(()=>{void refresh();const check=()=>void refresh();window.addEventListener('focus',check);window.addEventListener('online',check);window.addEventListener('offline',check);const timer=setInterval(check,60000);return()=>{generation.current++;controller.current?.abort();window.removeEventListener('focus',check);window.removeEventListener('online',check);window.removeEventListener('offline',check);clearInterval(timer);};},[refresh]);

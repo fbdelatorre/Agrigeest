@@ -20,11 +20,25 @@ test('only owner approves a named user device; requests cannot bypass quota, rev
  const id=await call(owner,'review_device_request',[request.request_id,request.version,true]);assert.equal(await call(owner,'review_device_request',[request.request_id,request.version,true]),id);assert.equal((await call(owner,'owner_devices',[license])).used,1);assert.equal(await call(staff,'device_access',[license,proof.installation,proof.secret]),true);
  assert.equal(await memberCount(),1);
  await assert.rejects(call(staff,'revoke_my_device',[license,id]),/OWNER_REQUIRED/);
- const fresh=await next(staff);assert.equal((await call(fresh,'request_device',args)).state,'authorized');assert.equal(await call(fresh,'device_access',[license,proof.installation,proof.secret]),true);assert.equal(await call(staff,'device_access',[license,proof.installation,proof.secret]),false);staff.session=fresh.session;
+ const fresh=await next(staff),resumeArgs=[license,proof.installation,proof.secret];
+ const requestCount=async()=>(await db.query('SELECT count(*)::int n FROM licensing_private.device_requests')).rows[0].n;
+ const previousRequests=await requestCount();
+ assert.equal(await call(fresh,'resume_device',[license,randomUUID(),proof.secret]),false,'Unknown installation must not be registered');
+ assert.equal(await call(fresh,'resume_device',[license,proof.installation,'b'.repeat(64)]),false,'Wrong proof must not rebind a device');
+ await assert.rejects(call(outsider,'resume_device',resumeArgs),/LICENSE_MEMBERSHIP_REQUIRED/);
+ assert.equal(await call(fresh,'resume_device',resumeArgs),true);
+ assert.equal(await call(fresh,'resume_device',resumeArgs),true,'Resuming the same session is idempotent');
+ assert.equal(await requestCount(),previousRequests,'Automatic recovery must not create approval requests');
+ assert.equal((await call(owner,'owner_devices',[license])).used,1,'Resuming must not occupy another slot');
+ assert.equal(await call(fresh,'device_access',resumeArgs),true);assert.equal(await call(staff,'device_access',resumeArgs),false);staff.session=fresh.session;
  await call(owner,'revoke_device',[license,id]);await call(owner,'review_device_request',[request.request_id,request.version,true]);assert.equal(await call(staff,'device_access',[license,proof.installation,proof.secret]),false,'Replaying approval cannot undo a later revocation');
  assert.equal(await memberCount(),0);
+ assert.equal(await call(staff,'resume_device',resumeArgs),false,'Owner revocation must survive automatic recovery');
  request=await call(staff,'request_device',args);await call(owner,'review_device_request',[request.request_id,request.version,false]);assert.equal((await call(owner,'owner_devices',[license])).used,0);assert.equal(await call(staff,'device_access',[license,proof.installation,proof.secret]),false);
- request=await call(staff,'request_device',args);await call(owner,'workspace_remove_member',[org,membership,false,randomUUID()]);membership=await hire();await assert.rejects(call(owner,'review_device_request',[request.request_id,request.version,true]),/LICENSE_MEMBERSHIP_REQUIRED/);
+ request=await call(staff,'request_device',args);await call(owner,'workspace_remove_member',[org,membership,false,randomUUID()]);
+ await assert.rejects(call(staff,'resume_device',resumeArgs),/LICENSE_MEMBERSHIP_REQUIRED/);
+ membership=await hire();assert.equal(await call(staff,'resume_device',resumeArgs),false,'Rehiring does not restore an approval for the former membership');
+ await assert.rejects(call(owner,'review_device_request',[request.request_id,request.version,true]),/LICENSE_MEMBERSHIP_REQUIRED/);
  const renewed=await call(staff,'request_device',args);assert.notEqual(renewed.version,request.version);await assert.rejects(call(owner,'review_device_request',[request.request_id,request.version,true]),/DEVICE_REQUEST_CHANGED/);await call(owner,'review_device_request',[renewed.request_id,renewed.version,true]);
  for(let i=0;i<5;i++){const u=await next(owner);await call(u,'register_device',[license,randomUUID(),randomBytes(32).toString('hex'),'Computador do proprietário']);}
  assert.equal(await memberCount(),1);assert.equal((await call(owner,'workspace_team',[org])).owner_authorized_devices,5);
